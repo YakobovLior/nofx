@@ -285,6 +285,10 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   }
 
   const handleEditTrader = async (traderId: string) => {
+    if (traderId.startsWith('sniper-')) {
+      navigate(ROUTES.strategy)
+      return
+    }
     try {
       const traderConfig = await api.getTraderConfig(traderId)
       setEditingTrader(traderConfig)

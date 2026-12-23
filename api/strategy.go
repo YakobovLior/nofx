@@ -123,6 +123,9 @@ func (s *Server) handleGetStrategies(c *gin.Context) {
 	// Convert to frontend format
 	result := make([]gin.H, 0, len(strategies))
 	for _, st := range strategies {
+		if st.ID == store.SniperID(userID) {
+			continue
+		}
 		var config store.StrategyConfig
 		json.Unmarshal([]byte(st.Config), &config)
 		attachPublishConfig(&config, st)
@@ -269,6 +272,10 @@ func (s *Server) handleCreateStrategy(c *gin.Context) {
 // request overwrite the corresponding existing sections; absent sections are preserved.
 // This prevents partial updates from zeroing out unmentioned fields.
 func (s *Server) handleUpdateStrategy(c *gin.Context) {
+	if c.Param("id") == store.SniperID(c.GetString("user_id")) {
+		c.JSON(403, gin.H{"error": "Use the Sniper watchlist"})
+		return
+	}
 	userID := c.GetString("user_id")
 	strategyID := c.Param("id")
 
@@ -388,6 +395,10 @@ func (s *Server) handleUpdateStrategy(c *gin.Context) {
 
 // handleDeleteStrategy Delete strategy
 func (s *Server) handleDeleteStrategy(c *gin.Context) {
+	if c.Param("id") == store.SniperID(c.GetString("user_id")) {
+		c.JSON(403, gin.H{"error": "Use the Sniper watchlist"})
+		return
+	}
 	userID := c.GetString("user_id")
 	strategyID := c.Param("id")
 
@@ -406,6 +417,10 @@ func (s *Server) handleDeleteStrategy(c *gin.Context) {
 
 // handleActivateStrategy Activate strategy
 func (s *Server) handleActivateStrategy(c *gin.Context) {
+	if c.Param("id") == store.SniperID(c.GetString("user_id")) {
+		c.JSON(403, gin.H{"error": "Use the Sniper watchlist"})
+		return
+	}
 	userID := c.GetString("user_id")
 	strategyID := c.Param("id")
 
@@ -424,6 +439,10 @@ func (s *Server) handleActivateStrategy(c *gin.Context) {
 
 // handleDuplicateStrategy Duplicate strategy
 func (s *Server) handleDuplicateStrategy(c *gin.Context) {
+	if c.Param("id") == store.SniperID(c.GetString("user_id")) {
+		c.JSON(403, gin.H{"error": "Use the Sniper watchlist"})
+		return
+	}
 	userID := c.GetString("user_id")
 	sourceID := c.Param("id")
 

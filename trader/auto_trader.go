@@ -216,6 +216,11 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 	if !store.DemoAccountAllowed(config.Exchange, false) {
 		return nil, fmt.Errorf("%s", store.DemoOnlyMessage)
 	}
+	if config.StrategyID == store.SniperID(userID) || config.ID == store.SniperID(userID) {
+		if config.ID != store.SniperID(userID) || config.StrategyID != config.ID || config.AIModel != "gemini" || config.CustomAPIURL != "" || config.CustomAPIKey == "" || config.StrategyConfig == nil || config.StrategyConfig.StrategyType != "ai_trading" || config.StrategyConfig.CoinSource.SourceType != "static" {
+			return nil, fmt.Errorf("invalid Sniper binding")
+		}
+	}
 	// Check before constructing exchange clients; legacy constructors may change
 	// account settings even before their Run loop starts.
 	if st != nil && config.ExchangeID != "" {
@@ -517,7 +522,10 @@ func (at *AutoTrader) Run() error {
 	defer at.monitorWg.Done()
 
 	// Start drawdown monitoring
-	at.startDrawdownMonitor()
+	// Sniper uses attached stops. Never run the account-wide closer on shared funds.
+	if at.id != store.SniperID(at.userID) {
+		at.startDrawdownMonitor()
+	}
 
 	// Start Lighter order sync if using Lighter exchange
 	if at.exchange == "lighter" {
@@ -536,7 +544,8 @@ func (at *AutoTrader) Run() error {
 	}
 
 	// Start Bybit order sync if using Bybit exchange
-	if at.exchange == "bybit" {
+	// Do not attribute every fill on the shared account to Sniper.
+	if at.exchange == "bybit" && at.id != store.SniperID(at.userID) {
 		if bybitTrader, ok := at.trader.(*bybit.BybitTrader); ok && at.store != nil {
 			bybitTrader.StartOrderSync(at.id, at.exchangeID, at.exchange, at.store, 30*time.Second, at.stopMonitorCh)
 			at.logInfof("🔄 Bybit order+position sync enabled (every 30s)")
