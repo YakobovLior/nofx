@@ -213,12 +213,18 @@ type AutoTrader struct {
 // NewAutoTrader creates an automatic trader
 // st parameter is used to store decision records to database
 func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*AutoTrader, error) {
+	if !store.DemoAccountAllowed(config.Exchange, false) {
+		return nil, fmt.Errorf("%s", store.DemoOnlyMessage)
+	}
 	// Check before constructing exchange clients; legacy constructors may change
 	// account settings even before their Run loop starts.
 	if st != nil && config.ExchangeID != "" {
 		ex, err := st.Exchange().GetByID(userID, config.ExchangeID)
 		if err != nil {
 			return nil, fmt.Errorf("cannot verify planning account ownership: %w", err)
+		}
+		if !store.DemoAccountAllowed(ex.ExchangeType, ex.Testnet) {
+			return nil, fmt.Errorf("%s", store.DemoOnlyMessage)
 		}
 		if st.GormDB().Migrator().HasTable(&live.Lease{}) {
 			var count int64
@@ -291,11 +297,6 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 		logger.Infof("🔧 [%s] Custom config - URL: %s, Model: %s", config.Name, config.CustomAPIURL, config.CustomModelName)
 	}
 
-	// Set default trading platform
-	if config.Exchange == "" {
-		config.Exchange = "binance"
-	}
-
 	// Create corresponding trader based on configuration
 	var trader Trader
 	var err error
@@ -312,7 +313,7 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 		logger.Infof("🏦 [%s] Using Binance Futures trading", config.Name)
 		trader = binance.NewFuturesTrader(config.BinanceAPIKey, config.BinanceSecretKey, userID)
 	case "bybit":
-		logger.Infof("🏦 [%s] Using Bybit Futures trading", config.Name)
+		logger.Infof("🏦 [%s] Using Bybit Demo Trading", config.Name)
 		trader = bybit.NewBybitTrader(config.BybitAPIKey, config.BybitSecretKey)
 	case "okx":
 		logger.Infof("🏦 [%s] Using OKX Futures trading", config.Name)

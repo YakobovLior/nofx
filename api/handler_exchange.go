@@ -246,6 +246,10 @@ func (s *Server) handleUpdateExchangeConfigs(c *gin.Context) {
 			SafeInternalError(c, fmt.Sprintf("Load exchange %s", exchangeID), err)
 			return
 		}
+		if !store.DemoAccountAllowed(existing.ExchangeType, exchangeData.Testnet) {
+			c.JSON(http.StatusForbidden, gin.H{"error": store.DemoOnlyMessage})
+			return
+		}
 		effectiveAPIKey := strings.TrimSpace(exchangeData.APIKey)
 		if effectiveAPIKey == "" {
 			effectiveAPIKey = strings.TrimSpace(string(existing.APIKey))
@@ -394,13 +398,8 @@ func (s *Server) handleCreateExchange(c *gin.Context) {
 		}
 	}
 
-	// Validate exchange type
-	validTypes := map[string]bool{
-		"binance": true, "bybit": true, "okx": true, "bitget": true,
-		"hyperliquid": true, "aster": true, "lighter": true, "gate": true, "kucoin": true, "indodax": true,
-	}
-	if !validTypes[req.ExchangeType] {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Invalid exchange type: %s", req.ExchangeType)})
+	if !store.DemoAccountAllowed(req.ExchangeType, req.Testnet) {
+		c.JSON(http.StatusForbidden, gin.H{"error": store.DemoOnlyMessage})
 		return
 	}
 	if missing := store.MissingRequiredExchangeCredentialFields(
@@ -493,17 +492,7 @@ func (s *Server) handleGetSupportedExchanges(c *gin.Context) {
 	// Return static list of supported exchange types
 	// Note: ID is empty for supported exchanges (they are templates, not actual accounts)
 	supportedExchanges := []SafeExchangeConfig{
-		{ExchangeType: "binance", Name: "Binance Futures", Type: "cex"},
-		{ExchangeType: "bybit", Name: "Bybit Futures", Type: "cex"},
-		{ExchangeType: "okx", Name: "OKX Futures", Type: "cex"},
-		{ExchangeType: "gate", Name: "Gate.io Futures", Type: "cex"},
-		{ExchangeType: "kucoin", Name: "KuCoin Futures", Type: "cex"},
-		{ExchangeType: "hyperliquid", Name: "Hyperliquid", Type: "dex"},
-		{ExchangeType: "aster", Name: "Aster DEX", Type: "dex"},
-		{ExchangeType: "lighter", Name: "LIGHTER DEX", Type: "dex"},
-		{ExchangeType: "alpaca", Name: "Alpaca (US Stocks)", Type: "stock"},
-		{ExchangeType: "forex", Name: "Forex (TwelveData)", Type: "forex"},
-		{ExchangeType: "metals", Name: "Metals (TwelveData)", Type: "metals"},
+		{ExchangeType: "bybit", Name: "Bybit Demo · USDT Perpetuals", Type: "cex"},
 	}
 
 	c.JSON(http.StatusOK, supportedExchanges)

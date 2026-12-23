@@ -20,10 +20,6 @@ import (
 	"nofx/planning/model"
 	"nofx/planning/plugins"
 	"nofx/store"
-	"nofx/trader/binance"
-	"nofx/trader/bitget"
-	"nofx/trader/hyperliquid"
-	"nofx/trader/okx"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,14 +28,7 @@ import (
 	"time"
 )
 
-type planningBrokerCache struct {
-	stamp   string
-	broker  live.Broker
-	created time.Time
-}
-
 type planningServices struct {
-	brokers     sync.Map
 	dataPlugins sync.Map
 	ai500       sync.Map
 	ai500Read   func(context.Context, string) ([]byte, error)
@@ -84,77 +73,12 @@ func accountKey(e *store.Exchange) string {
 	return planning.AccountIdentity(e.ExchangeType, string(e.APIKey), e.HyperliquidWalletAddr)
 }
 
-func (s *Server) planningBroker(ctx context.Context, user, id string) (live.Broker, string, error) {
-	ex, e := s.planningAccount(user, id)
-	if e != nil {
-		return nil, "", e
-	}
-	running, er := s.store.Trader().ListByExchangeID(user, id)
-	if er != nil {
-		return nil, "", errors.New("cannot verify automatic trader state")
-	}
-	for _, t := range running {
-		active := t.IsRunning
-		if s.traderManager != nil {
-			if runtime, e := s.traderManager.GetTrader(t.ID); e == nil {
-				if yes, ok := runtime.GetStatus()["is_running"].(bool); ok && yes {
-					active = true
-				}
-			}
-		}
-		if active {
-			return nil, "", errors.New("Automatic trading is running on this account. Stop it before using an approved one-time plan.")
-		}
-	}
-	stampBytes, _ := json.Marshal([]any{ex.UpdatedAt, string(ex.APIKey), string(ex.SecretKey), string(ex.Passphrase), ex.HyperliquidWalletAddr, ex.HyperliquidBuilderApproved, ex.Testnet, ex.HyperliquidUnifiedAcct})
-	stampHash := sha256.Sum256(stampBytes)
-	stamp := hex.EncodeToString(stampHash[:])
-	if s.planning != nil {
-		if cached, ok := s.planning.brokers.Load(user + "/" + id); ok {
-			v := cached.(planningBrokerCache)
-			if v.stamp == stamp && time.Since(v.created) < 5*time.Minute {
-				return v.broker, accountKey(ex), nil
-			}
-		}
-	}
-	cache := func(b live.Broker, key string) (live.Broker, string, error) {
-		if s.planning != nil {
-			s.planning.brokers.Store(user+"/"+id, planningBrokerCache{stamp: stamp, broker: b, created: time.Now()})
-		}
-		return b, key, nil
-	}
-	key := accountKey(ex)
-	switch ex.ExchangeType {
-	case "binance":
-		if ex.APIKey == "" || ex.SecretKey == "" {
-			return nil, "", errors.New("Connect a Binance futures account in NOFX settings first")
-		}
-		t, err := binance.NewAccountTrader(ctx, string(ex.APIKey), string(ex.SecretKey), user)
-		if err != nil {
-			return nil, "", err
-		}
-		return cache(live.NOFXBroker{Trader: t}, key)
-	case "okx", "bitget":
-		if ex.APIKey == "" || ex.SecretKey == "" || ex.Passphrase == "" {
-			return nil, "", errors.New("Connect the exchange API key, secret and passphrase in NOFX first")
-		}
-		if ex.ExchangeType == "okx" {
-			return cache(live.NOFXBroker{Trader: okx.NewAccountTrader(string(ex.APIKey), string(ex.SecretKey), string(ex.Passphrase))}, key)
-		}
-		return cache(live.NOFXBroker{Trader: bitget.NewAccountTrader(string(ex.APIKey), string(ex.SecretKey), string(ex.Passphrase))}, key)
-	case "hyperliquid":
-		if ex.APIKey == "" || ex.HyperliquidWalletAddr == "" || !ex.HyperliquidBuilderApproved || ex.Testnet {
-			return nil, "", errors.New("Complete Hyperliquid mainnet wallet, Agent and Builder authorization in NOFX first")
-		}
-		t, e := hyperliquid.NewHyperliquidTrader(string(ex.APIKey), ex.HyperliquidWalletAddr, false, ex.HyperliquidUnifiedAcct)
-		if e != nil {
-			return nil, "", errors.New("Could not initialize the authorized Hyperliquid account")
-		}
-		return cache(live.NOFXBroker{Trader: t}, key)
-	default:
-		return nil, "", errors.New("This exchange is not supported by Frontier; no exchange fallback is allowed")
-	}
+// Frontier has no Bybit Demo adapter. Deny all broker resolution, including
+// recovery of orders persisted by an older live installation.
+func (s *Server) planningBroker(context.Context, string, string) (live.Broker, string, error) {
+	return nil, "", errors.New(store.DemoOnlyMessage)
 }
+
 func (s *Server) planningAccount(user, id string) (*store.Exchange, error) {
 	ex, e := s.store.Exchange().GetByID(user, id)
 	if e != nil || !ex.Enabled {

@@ -18,10 +18,7 @@ import (
 	"nofx/planning/instrument"
 	"nofx/planning/live"
 	"nofx/store"
-	"nofx/trader/binance"
-	"nofx/trader/bitget"
 	"nofx/trader/execution"
-	"nofx/trader/okx"
 )
 
 // Persist before submission. A timeout, reload or duplicate click must never
@@ -70,49 +67,7 @@ func writeAccountCloseError(c *gin.Context, err error) {
 }
 
 func (s *Server) handlePlanningAccountClose(c *gin.Context) {
-	var in accountCloseRequest
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
-	if c.ShouldBindJSON(&in) != nil {
-		writeAccountCloseError(c, closeNotSubmittedError{errors.New("Invalid position close request; no close was sent")})
-		return
-	}
-	p, err := s.planningService()
-	if err != nil {
-		writeAccountCloseError(c, closeNotSubmittedError{err})
-		return
-	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
-	defer cancel()
-	user := c.GetString("user_id")
-	order, err := s.closeFuturesAccount(ctx, user, in, func(ex *store.Exchange) (accountCloser, error) {
-		if ex.ExchangeType == "okx" {
-			return okx.NewAccountTrader(string(ex.APIKey), string(ex.SecretKey), string(ex.Passphrase)), nil
-		}
-		if ex.ExchangeType == "bitget" {
-			return bitget.NewAccountTrader(string(ex.APIKey), string(ex.SecretKey), string(ex.Passphrase)), nil
-		}
-		return binance.NewAccountTrader(ctx, string(ex.APIKey), string(ex.SecretKey), ex.UserID)
-	})
-	if err != nil {
-		writeAccountCloseError(c, err)
-		return
-	}
-	message := "Close order accepted. Verify the refreshed position and remaining exchange orders."
-	if order.Status == "FILLED" {
-		runs, readErr := p.live.List(user)
-		if readErr != nil {
-			message += " Execution records could not be refreshed."
-		}
-		for _, run := range runs {
-			if run.State == "completed" || run.State == "cancelled" || run.State == "expired" || run.ExchangeID != in.ExchangeID || run.Plan.Snapshot.Symbol != in.Symbol || run.Plan.Idea.Side != in.Side {
-				continue
-			}
-			if _, err := p.live.FinishManualClose(ctx, user, run.ID); err != nil {
-				message += " " + err.Error()
-			}
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"message": message, "order": order})
+	writeAccountCloseError(c, closeNotSubmittedError{errors.New(store.DemoOnlyMessage)})
 }
 
 func (s *Server) closeFuturesAccount(ctx context.Context, user string, in accountCloseRequest, factory func(*store.Exchange) (accountCloser, error)) (out execution.Order, err error) {

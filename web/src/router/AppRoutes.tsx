@@ -25,7 +25,6 @@ import { BeginnerOnboardingPage } from '../pages/BeginnerOnboardingPage'
 import { DataPage } from '../pages/DataPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { StrategyStudioPage } from '../pages/StrategyStudioPage'
-import { TradingPlanningPage } from '../pages/TradingPlanningPage'
 import { TerminalDashboard } from '../components/terminal/TerminalDashboard'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -45,13 +44,6 @@ import {
   ROUTES,
   type Page,
 } from './paths'
-
-function FrontierLoginRedirect() {
-  useEffect(() => {
-    sessionStorage.setItem('returnUrl', ROUTES.planning)
-  }, [])
-  return <Navigate to={ROUTES.login} replace />
-}
 
 function getTraderSlug(trader: TraderInfo) {
   const idPrefix = trader.trader_id.slice(0, 4)
@@ -416,19 +408,7 @@ export function AppRoutes() {
         />
         <Route
           path={ROUTES.planning}
-          element={
-            isAuthenticated ? (
-              <AppChrome
-                currentPage="planning"
-                showFooter={false}
-                wrapInMain={false}
-              >
-                <TradingPlanningPage />
-              </AppChrome>
-            ) : (
-              <FrontierLoginRedirect />
-            )
-          }
+          element={<Navigate to={ROUTES.traders} replace />}
         />
 
         <Route path={ROUTES.home} element={<LandingPage />} />

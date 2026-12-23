@@ -32,17 +32,12 @@ import { Tooltip } from './Tooltip'
 import { getShortName } from './utils'
 
 // Supported exchange templates
-const SUPPORTED_EXCHANGE_TEMPLATES = [
-  { exchange_type: 'binance', name: 'Binance Futures', type: 'cex' as const },
-  { exchange_type: 'okx', name: 'OKX Futures', type: 'cex' as const },
-  { exchange_type: 'bitget', name: 'Bitget Futures', type: 'cex' as const },
-  { exchange_type: 'gate', name: 'Gate.io Futures', type: 'cex' as const },
-  { exchange_type: 'bybit', name: 'Bybit Futures', type: 'cex' as const },
-  { exchange_type: 'kucoin', name: 'KuCoin Futures', type: 'cex' as const },
-  { exchange_type: 'hyperliquid', name: 'Hyperliquid', type: 'dex' as const },
-  { exchange_type: 'aster', name: 'Aster DEX', type: 'dex' as const },
-  { exchange_type: 'lighter', name: 'Lighter', type: 'dex' as const },
-  { exchange_type: 'indodax', name: 'Indodax', type: 'cex' as const },
+const SUPPORTED_EXCHANGE_TEMPLATES: {
+  exchange_type: string
+  name: string
+  type: 'cex' | 'dex'
+}[] = [
+  { exchange_type: 'bybit', name: 'Bybit Demo · USDT Perpetuals', type: 'cex' },
 ]
 
 interface ExchangeConfigModalProps {
@@ -643,6 +638,10 @@ export function ExchangeConfigModal({
           {/* Step 1: Configure */}
           {(currentStep === 1 || editingExchangeId) && selectedTemplate && (
             <form onSubmit={handleSubmit} className="space-y-5">
+              <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">
+                Use a Bybit Demo Trading API key for a Unified account in one-way
+                mode. Live and testnet keys will fail. Never enter a live key.
+              </p>
               {/* Selected Exchange Header */}
               <div
                 className="p-4 rounded-xl flex items-center gap-4"

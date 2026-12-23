@@ -15,6 +15,10 @@ import (
 	bybit "github.com/bybit-exchange/bybit.go.api"
 )
 
+// This fork deliberately has no production credential path or environment override.
+const demoHost = "api-demo.bybit.com"
+const demoURL = "https://" + demoHost
+
 // BybitTrader Bybit USDT Perpetual Futures Trader
 type BybitTrader struct {
 	client    *bybit.Client
@@ -43,7 +47,7 @@ type BybitTrader struct {
 func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 	const src = "Up000938"
 
-	client := bybit.NewBybitHttpClient(apiKey, secretKey, bybit.WithBaseURL(bybit.MAINNET))
+	client := bybit.NewBybitHttpClient(apiKey, secretKey, bybit.WithBaseURL(demoURL))
 
 	// Set HTTP transport. Use a dedicated client instead of mutating the
 	// SDK default (http.DefaultClient): mutating it would leak the referer
@@ -57,6 +61,9 @@ func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 
 		client.HTTPClient = &http.Client{
 			Timeout: 30 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return fmt.Errorf("Bybit Demo redirects disabled")
+			},
 			Transport: &headerRoundTripper{
 				base:      defaultTransport,
 				refererID: src,
@@ -72,7 +79,7 @@ func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 		qtyStepCache:  make(map[string]float64),
 	}
 
-	logger.Infof("🔵 [Bybit] Trader initialized")
+	logger.Infof("🔵 [Bybit Demo] Trader initialized (virtual funds only)")
 
 	return trader
 }
@@ -84,6 +91,11 @@ type headerRoundTripper struct {
 }
 
 func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	// Reject unexpected SDK destinations before sending even a single signed request.
+	if req.URL.Scheme != "https" || req.URL.Host != demoHost || req.URL.User != nil ||
+		(req.Host != "" && req.Host != req.URL.Host) {
+		return nil, fmt.Errorf("Bybit Demo only: refusing request outside demo host")
+	}
 	req.Header.Set("Referer", h.refererID)
 	return h.base.RoundTrip(req)
 }
@@ -99,8 +111,8 @@ func (t *BybitTrader) getQtyStep(symbol string) float64 {
 	t.qtyStepCacheMutex.RUnlock()
 
 	// Call public API directly to get contract information
-	url := fmt.Sprintf("https://api.bybit.com/v5/market/instruments-info?category=linear&symbol=%s", symbol)
-	resp, err := http.Get(url)
+	url := fmt.Sprintf(demoURL+"/v5/market/instruments-info?category=linear&symbol=%s", symbol)
+	resp, err := t.client.HTTPClient.Get(url)
 	if err != nil {
 		logger.Infof("⚠️ [Bybit] Failed to get precision info for %s: %v", symbol, err)
 		return 1 // Default to integer

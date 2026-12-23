@@ -1,4 +1,6 @@
 #!/bin/bash
+echo "Demo-only fork: published upstream images allow live orders. Use docker compose up -d --build from this checkout." >&2
+exit 1
 #
 # NOFX One-Click Installation Script
 # https://github.com/NoFxAiOS/nofx

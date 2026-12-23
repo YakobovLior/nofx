@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s  # Allow the app 30 seconds for graceful shutdown
     ports:
-      - "${NOFX_BIND_ADDRESS:-127.0.0.1}:${NOFX_BACKEND_PORT:-8080}:8080"
+      - "${NOFX_BIND_ADDRESS:-127.0.0.1}:${NOFX_BACKEND_PORT:-18080}:8080"
       # pprof profiling is bound to host loopback only; uncomment for local debug.
       # - "127.0.0.1:6060:6060"
     volumes:

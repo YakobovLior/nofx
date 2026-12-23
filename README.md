@@ -1,47 +1,39 @@
-<p align="center">
-  <img src="docs/assets/nofx-banner.svg" alt="nofx — Intelligence that trades. An open trading system you run yourself." width="100%"/>
-</p>
+# NOFX · Bybit Demo Autopilot
 
-<p align="center">
-  <a href="#frontier">Frontier</a> ·
-  <a href="#run-locally">Get started</a> ·
-  <a href="#documentation">Documentation</a> ·
-  <a href="#community">Community</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/NoFxAiOS/nofx/stargazers"><img src="https://img.shields.io/github/stars/NoFxAiOS/nofx?style=flat&labelColor=192434&color=295BE8" alt="GitHub stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-295BE8?style=flat&labelColor=192434" alt="License: AGPL-3.0"></a>
-  <a href="https://t.me/nofx_dev_community"><img src="https://img.shields.io/badge/telegram-community-295BE8?style=flat&labelColor=192434&logo=telegram&logoColor=white" alt="Telegram community"></a>
-</p>
-
-<p align="center">
-  <a href="README.md">English</a> ·
-  <a href="docs/i18n/zh-CN/README.md">中文</a> ·
-  <a href="docs/i18n/ja/README.md">日本語</a> ·
-  <a href="docs/i18n/ko/README.md">한국어</a> ·
-  <a href="docs/i18n/ru/README.md">Русский</a> ·
-  <a href="docs/i18n/uk/README.md">Українська</a> ·
-  <a href="docs/i18n/vi/README.md">Tiếng Việt</a>
-</p>
-
-NOFX is an open-source trading system you run on your own machine. Use **Frontier** to work through a trade with AI, compare entries on a chart and approve the order yourself. Use **Autopilot** to run a strategy continuously. Both use your configured models and exchange accounts.
-
-Built with [Vergex](https://vergex.trade). AI and data access through [Claw402](https://claw402.ai).
+This fork runs Bybit Demo Trading for USDT perpetuals. Live exchanges, Bybit testnet and Frontier execution are disabled. Use a fresh data directory and **only Demo Trading keys**. AI provider calls can cost real money.
 
 ## Run locally
 
-**One-line install — Linux / macOS**
+Use this fork's source build. Upstream installers and prebuilt images support real orders and must never be used for this demo.
 
-Install and start Docker with Compose, then run:
+1. In a fresh clone, create a private local .env file with the following commands. Keep the generated keys for subsequent runs.
+2. Start Docker and run the source build.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/NoFxAiOS/nofx/main/install.sh | bash
-```
+~~~sh
+umask 077
+if [ ! -e .env ]; then
+  {
+    echo NOFX_BIND_ADDRESS=127.0.0.1
+    echo NOFX_BACKEND_PORT=18080
+    echo NOFX_FRONTEND_PORT=3000
+    echo JWT_SECRET=$(openssl rand -base64 32)
+    echo DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+    printf 'RSA_PRIVATE_KEY='
+    openssl genrsa 2048 | awk '{printf "%s\\n", $0}'
+    echo
+  } > .env
+fi
+docker compose up -d --build
+docker compose logs nofx | grep 'Setup token'
+~~~
 
-Open **http://127.0.0.1:3000** in your desktop browser.
+3. Open [local registration](http://127.0.0.1:3000/register). Use the private setup token once to create the owner. In Config → Connections, add your AI model and a Bybit **Demo Trading** Unified account in one-way mode. Generate the key inside Bybit Demo Trading with derivatives read and trade permissions. Never enter live keys.
+4. Check that the balance matches the virtual balance before creating a strategy with USDT perpetual symbols. In Config → Autopilot, create a trader with that strategy and start it when ready. Verify fills, positions and stops in [Bybit Demo Trading](https://bybit-exchange.github.io/docs/v5/demo). Stopping the app does not close open demo positions.
+5. Run `go test ./trader/bybit ./trader ./api -run TestDemoOnly` for offline routing tests.
 
-The installer generates missing environment keys and starts NOFX using published Docker images. No Go or Node.js setup is needed. Continue with [your first session](#your-first-session), or see [source builds and other options](#source-builds-and-other-options).
+## Upstream reference
+
+The following sections describe the original project. Live exchange capabilities, installer instructions, and Frontier charts below do not apply to this fork.
 
 ## Frontier
 

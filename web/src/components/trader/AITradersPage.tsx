@@ -19,7 +19,6 @@ import { ExchangeConfigModal } from './ExchangeConfigModal'
 import { ModelConfigModal } from './ModelConfigModal'
 import { ConfigStatusGrid } from './ConfigStatusGrid'
 import { TradersList } from './TradersList'
-import { AutopilotLaunchPanel } from './AutopilotLaunchPanel'
 import {
   Bot,
   Plus,
@@ -193,6 +192,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
 
   const configuredExchanges =
     allExchanges?.filter((e) => {
+      if (e.exchange_type !== 'bybit' || e.testnet) return false
       if (e.id === 'aster') {
         return e.asterUser && e.asterUser.trim() !== ''
       }
@@ -212,6 +212,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
   const enabledModels = allModels?.filter((m) => m.enabled) || []
   const enabledExchanges =
     allExchanges?.filter((e) => {
+      if (e.exchange_type !== 'bybit' || e.testnet) return false
       if (!e.enabled) return false
       if (e.id === 'aster') {
         return (
@@ -692,31 +693,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
     setShowExchangeModal(true)
   }
 
-  const handleOpenClaw402Config = () => {
-    const configuredClaw402 = allModels?.find(
-      (model) => model.provider === 'claw402'
-    )
-    const supportedClaw402 = supportedModels?.find(
-      (model) => model.provider === 'claw402'
-    )
-    const modelId = configuredClaw402?.id || supportedClaw402?.id || 'claw402'
-
-    setEditingModel(configuredClaw402?.id || null)
-    setInitialModelId(modelId)
-    setShowModelModal(true)
-  }
-
-  const handleOpenHyperliquidConfig = () => {
-    const existingHyperliquid = allExchanges?.find(
-      (exchange) =>
-        exchange.exchange_type === 'hyperliquid' ||
-        exchange.id === 'hyperliquid'
-    )
-
-    setEditingExchange(existingHyperliquid?.id || null)
-    setInitialExchangeType(existingHyperliquid ? null : 'hyperliquid')
-    setShowExchangeModal(true)
-  }
 
   useEffect(() => {
     if (!user || !token) return
@@ -728,18 +704,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
       // The welcome page shows the deposit QR, auto-creates the wallet if
       // needed, and polls the balance — friendlier than the key-config modal.
       navigate(ROUTES.welcome)
-    } else if (setupTarget === 'hyperliquid') {
-      handleOpenHyperliquidConfig()
-    } else if (setupTarget === 'hyperliquid-funds') {
+    } else if (setupTarget === 'hyperliquid' || setupTarget === 'hyperliquid-funds') {
       setShowLaunch(true)
-      // Funding shortfall: bring the guided launch panel (with the trading
-      // balance step and live preflight polling) into view.
-      document
-        .getElementById('autopilot-launch-panel')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      toast.info(
-        'Deposit USDC to your Hyperliquid account, the balance check updates automatically.'
-      )
     } else {
       return
     }
@@ -764,17 +730,13 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
 
   const hasRunningTrader = (traders || []).some((trader) => trader.is_running)
   const launchPanel = (
-    <AutopilotLaunchPanel
-      models={allModels}
-      exchanges={allExchanges}
-      exchangeAccountStates={exchangeAccountStates}
-      traders={traders || []}
-      isLoggedIn={Boolean(user && token)}
-      language={language}
-      onRefresh={refreshLaunchState}
-      onOpenClaw402Config={handleOpenClaw402Config}
-      onOpenHyperliquidConfig={handleOpenHyperliquidConfig}
-    />
+    <section id="autopilot-launch-panel" className="config-next">
+      <h3>Test with virtual funds</h3>
+      <p>Connect an AI model and Bybit Demo Trading account in Connections.
+        Choose a strategy for USDT perpetuals, create an Autopilot, then start it.
+        Model API calls may incur fees.</p>
+      <button onClick={() => changeConfigView('connections')}>Connections</button>
+    </section>
   )
 
   return (
@@ -787,9 +749,9 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
         </div>
         <button
           className="config-primary"
-          onClick={() => navigate(ROUTES.planning)}
+          onClick={() => changeConfigView('autopilot')}
         >
-          Open Frontier <ArrowUpRight size={15} />
+          Bybit Demo Autopilot <ArrowUpRight size={15} />
         </button>
       </header>
       <div className="config-layout">
@@ -824,8 +786,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
           <div className="config-sidebar-note">
             <strong>You’re in control.</strong>
             <p>
-              Frontier requires approval for each trade. Autopilot runs only
-              when you start it.
+              Only Bybit Demo Trading is enabled. Autopilot uses virtual funds. Model API calls may incur fees.
             </p>
           </div>
         </aside>
@@ -891,16 +852,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                 <span className="config-eyebrow">WHAT’S NEXT?</span>
                 <h3>From connections to your first trade.</h3>
                 <div>
-                  <button onClick={() => navigate(ROUTES.planning)}>
-                    <span>
-                      <strong>Explore with Frontier</strong>
-                      <small>
-                        Build plans with AI. Review and approve each trade
-                        yourself.
-                      </small>
-                    </span>
-                    <ArrowUpRight size={18} />
-                  </button>
                   <button onClick={() => changeConfigView('autopilot')}>
                     <span>
                       <strong>Set up Autopilot</strong>
