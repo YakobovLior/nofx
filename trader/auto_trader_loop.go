@@ -32,6 +32,9 @@ func (at *AutoTrader) runCycle() error {
 		return nil
 	}
 
+	if at.id == store.SniperID(at.userID) {
+		return at.runSniper()
+	}
 	if err := at.reloadStrategyConfigIfChanged(); err != nil {
 		at.logWarnf("⚠️ Strategy refresh failed, using current in-memory config: %v", err)
 	}

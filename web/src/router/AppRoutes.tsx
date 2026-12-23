@@ -24,7 +24,7 @@ import { LandingPage } from '../pages/LandingPage'
 import { BeginnerOnboardingPage } from '../pages/BeginnerOnboardingPage'
 import { DataPage } from '../pages/DataPage'
 import { SettingsPage } from '../pages/SettingsPage'
-import { StrategyStudioPage } from '../pages/StrategyStudioPage'
+import { SniperPage } from '../pages/SniperPage'
 import { TerminalDashboard } from '../components/terminal/TerminalDashboard'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -515,7 +515,7 @@ export function AppRoutes() {
           element={
             isAuthenticated ? (
               <AppChrome currentPage="strategy" animateContent>
-                <StrategyStudioPage />
+                <SniperPage />
               </AppChrome>
             ) : (
               <LandingPage />

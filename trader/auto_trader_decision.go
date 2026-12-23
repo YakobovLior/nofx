@@ -78,7 +78,7 @@ func summarizeDecisionExecution(record *store.DecisionRecord) {
 
 // GetStatus gets system status (for API)
 func (at *AutoTrader) GetStatus() map[string]interface{} {
-	aiProvider := "DeepSeek"
+	aiProvider := at.config.AIModel
 	if at.config.UseQwen {
 		aiProvider = "Qwen"
 	}

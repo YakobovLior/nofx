@@ -572,6 +572,10 @@ func (s *Server) handleUpdateTrader(c *gin.Context) {
 	userID := c.GetString("user_id")
 	traderID := c.Param("id")
 
+	if traderID == store.SniperID(userID) {
+		c.JSON(403, gin.H{"error": "Edit the Sniper watchlist under Strategy"})
+		return
+	}
 	var req UpdateTraderRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		SafeBadRequest(c, "Invalid request parameters")
@@ -781,6 +785,13 @@ func (s *Server) handleStartTrader(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Trader does not exist or no access permission"})
 		return
+	}
+	if traderID == store.SniperID(userID) {
+		state, e := s.sniperState(userID)
+		if e != nil || !state.Created || len(state.Symbols) == 0 {
+			c.JSON(400, gin.H{"error": "Save at least one coin in Strategy → AI Sniper before starting"})
+			return
+		}
 	}
 	if fullCfg != nil && fullCfg.Exchange != nil {
 		unlock, e := s.lockPlanningAccount(userID, fullCfg.Exchange.ID)
