@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../router/paths'
-import { OFFICIAL_LINKS } from '../../constants/branding'
 import { BrandLogo } from '../common/BrandLogo'
 
 export default function FlowLanding() {
@@ -25,13 +24,13 @@ export default function FlowLanding() {
             <br />
             <em>that trades.</em>
           </h1>
-          <p>An open trading system you run yourself.</p>
+          <p>Test Autopilot on Bybit USDT perpetuals with virtual funds. Live trading is disabled.</p>
           <div className="flow-hero-actions">
-            <Link to={ROUTES.planning} className="flow-primary">
-              Open Frontier <ArrowRight size={18} />
+            <Link to={ROUTES.traders} className="flow-primary">
+              Open Bybit Demo <ArrowRight size={18} />
             </Link>
-            <Link to={ROUTES.traders}>
-              Set up your workspace <ArrowUpRight size={16} />
+            <Link to={ROUTES.register}>
+              Create local account <ArrowUpRight size={16} />
             </Link>
           </div>
           <div className="flow-hero-trust">
@@ -45,17 +44,17 @@ export default function FlowLanding() {
         </div>
         <div
           className="flow-product-preview"
-          aria-label="Illustration of the Frontier planning workspace"
+          aria-label="Illustration of the demo strategy"
         >
           <div className="flow-preview-header">
             <BrandLogo />
-            <span>Frontier</span>
+            <span>Bybit Demo</span>
             <small>Workspace preview</small>
           </div>
           <div className="flow-preview-content">
             <div className="flow-preview-market">
               <span>One idea. A clear plan.</span>
-              <b>Compare your entry.</b>
+              <b>Review a simulated trade.</b>
             </div>
             <svg
               className="flow-preview-chart"
@@ -108,17 +107,17 @@ export default function FlowLanding() {
               </text>
             </svg>
             <div className="flow-preview-plans">
-              {['Market', 'Limit', 'Ladder', 'TWAP'].map((type, i) => (
+              {['Market', 'Position', 'Risk', 'Exit'].map((type, i) => (
                 <div key={type} data-selected={i === 1}>
                   <span>0{i + 1}</span>
                   <strong>{type}</strong>
                   <small>
                     {
                       [
-                        'Enter now',
-                        'Choose a price',
-                        'Split by price',
-                        'Split by time',
+                        'BTCUSDT',
+                        'Long',
+                        'Stop loss',
+                        'Take profit',
                       ][i]
                     }
                   </small>
@@ -127,10 +126,10 @@ export default function FlowLanding() {
             </div>
             <div className="flow-preview-bottom">
               <span>
-                <Check size={14} /> Review before you trade
+                <Check size={14} /> Virtual funds
               </span>
               <span>
-                Make your next move <ArrowUpRight size={14} />
+                USDT perpetuals <ArrowUpRight size={14} />
               </span>
             </div>
           </div>
@@ -138,12 +137,12 @@ export default function FlowLanding() {
       </section>
       <section
         className="flow-exchanges"
-        aria-label="Supported Frontier exchanges"
+        aria-label="Trading environment"
       >
-        <span>Your markets. Connected.</span>
-        {['Binance', 'Hyperliquid', 'OKX', 'Bitget'].map((name) => (
-          <b key={name}>{name}</b>
-        ))}
+        <span>Bybit Demo Trading</span>
+        <b>USDT perpetuals</b>
+        <b>One-way mode</b>
+        <b>Virtual funds</b>
       </section>
       <section className="flow-features">
         <div className="flow-section-heading">
@@ -158,10 +157,10 @@ export default function FlowLanding() {
         {[
           {
             icon: Layers3,
-            title: 'See the alternatives.',
-            body: 'Compare market, limit, ladder and TWAP plans. See entries, size and exits before committing.',
-            label: 'Explore Frontier',
-            to: ROUTES.planning,
+            title: 'Try Autopilot.',
+            body: 'Connect a Demo Trading API key and try your strategy using virtual funds.',
+            label: 'Configure Bybit Demo',
+            to: ROUTES.traders,
           },
           {
             icon: Wallet,
@@ -205,7 +204,7 @@ export default function FlowLanding() {
           </p>
         </div>
         <a
-          href={OFFICIAL_LINKS.github}
+          href="https://github.com/YakobovLior/nofx"
           target="_blank"
           rel="noopener noreferrer"
         >

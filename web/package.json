@@ -12,8 +12,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "prepare": "husky",
     "test": "vitest run",
-    "prebuild": "node scripts/prepare-charting.mjs",
-    "predev": "node scripts/prepare-charting.mjs"
+    "prepare:frontier": "node scripts/prepare-charting.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.1.15",

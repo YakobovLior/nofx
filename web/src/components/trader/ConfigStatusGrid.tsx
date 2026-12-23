@@ -244,7 +244,7 @@ export function ConfigStatusGrid({
                       <strong>{exchange.account_name || exchange.name}</strong>
                       <span>
                         {exchange.exchange_type || exchange.type}
-                        {exchange.testnet ? ' · Testnet' : ' · Mainnet'}
+                        {exchange.exchange_type === 'bybit' && !exchange.testnet ? ' · Demo' : ' · Disabled'}
                       </span>
                     </span>
                     <span

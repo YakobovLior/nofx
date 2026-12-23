@@ -224,6 +224,9 @@ func probeExchangeAccountState(exchangeCfg *store.Exchange, userID string) Excha
 }
 
 func buildExchangeProbeTrader(exchangeCfg *store.Exchange, userID string) (trader.Trader, error) {
+	if !store.DemoAccountAllowed(exchangeCfg.ExchangeType, exchangeCfg.Testnet) {
+		return nil, fmt.Errorf("%s", store.DemoOnlyMessage)
+	}
 	switch exchangeCfg.ExchangeType {
 	case "binance":
 		return binance.NewAccountTrader(context.Background(), string(exchangeCfg.APIKey), string(exchangeCfg.SecretKey), userID)

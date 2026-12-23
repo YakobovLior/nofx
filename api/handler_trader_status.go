@@ -150,6 +150,10 @@ func (s *Server) handleClosePosition(c *gin.Context) {
 		return
 	}
 
+	if !store.DemoAccountAllowed(exchangeCfg.ExchangeType, exchangeCfg.Testnet) {
+		c.JSON(http.StatusForbidden, gin.H{"error": store.DemoOnlyMessage})
+		return
+	}
 	// Create temporary trader to execute close position
 	var tempTrader trader.Trader
 	var createErr error

@@ -73,7 +73,6 @@ export default function HeaderBar({
       label: t('configNav', language),
       auth: true,
     },
-    { page: 'planning', path: ROUTES.planning, label: 'Frontier', auth: true },
     {
       page: 'trader',
       path: ROUTES.dashboard,
@@ -111,6 +110,9 @@ export default function HeaderBar({
           aria-label="NOFX home"
         >
           <BrandLogo />
+          <span className="ml-2 self-center rounded bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">
+            DEMO
+          </span>
         </button>
         <div className={`nofx-nav-links lg:flex ${menuOpen ? 'is-open' : ''}`}>
           {tabs.map((tab) => (

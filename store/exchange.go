@@ -11,6 +11,14 @@ import (
 	"gorm.io/gorm"
 )
 
+const DemoOnlyMessage = "Only Bybit Demo Trading is enabled. Use a Demo Trading API key. Live trading and testnet are disabled."
+
+// Demo Trading is a separate Bybit environment, independent of testnet.
+// Reject legacy accounts at runtime too, including auto-resumed traders.
+func DemoAccountAllowed(exchangeType string, testnet bool) bool {
+	return exchangeType == "bybit" && !testnet
+}
+
 // ExchangeStore exchange storage
 type ExchangeStore struct {
 	db *gorm.DB
@@ -219,7 +227,7 @@ func getExchangeNameAndType(exchangeType string) (name string, typ string) {
 	case "binance":
 		return "Binance Futures", "cex"
 	case "bybit":
-		return "Bybit Futures", "cex"
+		return "Bybit Demo · USDT Perpetuals", "cex"
 	case "okx":
 		return "OKX Futures", "cex"
 	case "bitget":
