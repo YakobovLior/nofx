@@ -173,10 +173,9 @@ func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[st
 	if stop <= 0 || target <= 0 || (side == "Buy" && !(stop < price && price < target)) || (side == "Sell" && !(target < price && price < stop)) {
 		return nil, fmt.Errorf("invalid protection levels")
 	}
-	// Reject, never upscale or replace Gemini's proposed risk. Allow margin
-	// headroom and bound estimated loss to the stop before fees and slippage.
-	if equity <= 0 || available <= 0 || o.Notional/float64(o.Leverage) > available*0.9 || math.Abs(price-stop)*qty.InexactFloat64() > equity*0.01 {
-		return nil, fmt.Errorf("insufficient margin or estimated stop loss exceeds 1%% of equity")
+	// Preserve Gemini's chosen size and keep margin headroom.
+	if equity <= 0 || available <= 0 || o.Notional/float64(o.Leverage) > available*0.9 {
+		return nil, fmt.Errorf("required margin exceeds available demo budget")
 	}
 	return map[string]any{"category": "linear", "symbol": o.Symbol, "orderType": "Market", "positionIdx": 0, "side": side, "qty": qty.String(), "stopLoss": sl.String(), "takeProfit": tp.String(), "tpslMode": "Full", "slTriggerBy": "MarkPrice", "tpTriggerBy": "MarkPrice"}, nil
 }

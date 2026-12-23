@@ -20,7 +20,7 @@ type State = {
   }
 }
 
-async function settings(payload?: {symbols:string[]; previous:string[]}) {
+async function settings(payload?: {symbols:string[]; previous:string[]; interval:number; previousInterval:number}) {
   return handleJSONResponse<State>(await fetch('/api/sniper', {
     method: payload ? 'PUT' : 'GET',
     headers: getAuthHeaders(),
@@ -43,12 +43,13 @@ function Watchlist(){
   const [state,setState]=useState<State>()
   const [draft,setDraft]=useState<string[]>([])
   const [input,setInput]=useState('')
+  const [interval, setIntervalDraft] = useState('10')
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
   useEffect(()=>{
     let live=true
-    settings().then(data=>{if(live){setState(data);setDraft(data.symbols)}})
+    settings().then(data=>{if(live){setState(data);setDraft(data.symbols);setIntervalDraft(String(data.interval))}})
       .catch(e=>{if(live)setError(e.message)})
     return ()=>{live=false}
   },[])
@@ -69,12 +70,15 @@ function Watchlist(){
     if(!state)return
     setBusy(true);setError('');setNotice('')
     try{
-      const next=await settings({symbols:draft,previous:state.symbols})
-      setState(next);setDraft(next.symbols)
+      const next=await settings({symbols:draft,previous:state.symbols,interval:Number(interval),previousInterval:state.interval})
+      setState(next);setDraft(next.symbols);setIntervalDraft(String(next.interval))
       setNotice(next.running?'Saved. Updated for the next cycle.':'Saved. Sniper is stopped. Start it in Config → Autopilot when ready.')
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
-  const dirty=state?.symbols.join()!==draft.join()
+  const watchlistDirty=state?.symbols.join()!==draft.join()
+  const intervalDirty=!!state && interval!==String(state.interval)
+  const dirty=watchlistDirty||intervalDirty
+  const validInterval=/^\d+$/.test(interval)&&Number(interval)>=1&&Number(interval)<=1440
   return <main className="sn-wrap">
     <div className="sn-kicker"><Crosshair size={16}/> BYBIT DEMO · USDT PERPETUALS</div>
     <h1>Autonomous AI Sniper</h1>
@@ -92,15 +96,27 @@ function Watchlist(){
         </div>
         <p>Saving validates contracts with Bybit. Removing a coin stops Sniper managing it. Existing positions and protective orders remain on the exchange.</p>
         <div className="sn-line">
-          <button className="sn-primary" onClick={save} disabled={!state||busy||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save watchlist':'Create stopped Sniper'}</button>
-          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('')}} disabled={busy}>Undo edits</button>}
+          <button className="sn-primary" onClick={save} disabled={!state||busy||!validInterval||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save settings':'Create stopped Sniper'}</button>
+          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('');setIntervalDraft(String(state.interval))}} disabled={busy}>Undo edits</button>}
         </div>
         {error&&<p role="alert">{error}</p>}
         {notice&&<p role="status">{notice}</p>}
       </section>
       <section>
         <div className="sn-line"><h2>Autopilot</h2><strong>{!state?'…':state.running?'Running':state.created?'Stopped':'Not created'}</strong></div>
-        <dl>{[['Model',state?.model || 'Gemini'],['Decision cycle',(state?.interval||5)+' min'],['Candle intervals','1m – 1d · up to 4'],['Leverage','1–20×'],['Est. loss at stop','≤ 1% equity / entry']].map(([a,b])=><div className="sn-line" key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+        <dl>
+          <div className="sn-line"><dt>Model</dt><dd>{state?.model || 'Gemini'}</dd></div>
+          <div className="sn-line">
+            <dt><label htmlFor="sniper-interval">Decision interval</label></dt>
+            <dd><input id="sniper-interval" type="number" min={1} max={1440} step={1} value={interval}
+              disabled={!state || busy} aria-invalid={!validInterval}
+              onChange={e => { setIntervalDraft(e.target.value);setNotice('');setError('') }}/> min</dd>
+          </div>
+          <div className="sn-line"><dt>Candle intervals</dt><dd>1m – 1d · up to 4</dd></div>
+          <div className="sn-line"><dt>Leverage</dt><dd>1–20×</dd></div>
+          <div className="sn-line"><dt>Risk per trade</dt><dd>Gemini decides</dd></div>
+        </dl>
+        {!validInterval && <p role="alert">Enter a whole number between 1 and 1440 minutes.</p>}
         <p>Stops can slip. Avoid running another bot on the same coins. Gemini calls can incur fees.</p>
         <Link to={ROUTES.traders+'?view=autopilot'}>Manage Autopilot <ArrowUpRight size={15}/></Link>
       </section>

@@ -16,13 +16,35 @@ import (
 var intervals = map[string]string{"1m": "1", "3m": "3", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240", "6h": "360", "12h": "720", "1d": "D"}
 
 const selectFrames = "You are Autonomous AI Sniper on Bybit Demo. Choose 1-4 distinct timeframes independently for each supplied symbol based on its ticker and position. Available: 1m 3m 5m 15m 30m 1h 2h 4h 6h 12h 1d. Return ONLY a JSON object mapping each exact symbol to its array of timeframes."
-const chooseTrade = "Bybit Demo one-way USDT perpetuals. You decide when to enter and exit, leverage (integer 1 to each MaxLeverage), notional position value in USDT (NOT margin), stop and target. Candles oldest first: timestamp ms, open, high, low, close, volume. Consider spread, fees, funding and liquidation. Never add to positions. Use open_long/open_short only when flat, close_long for Buy, close_short for Sell, hold or wait otherwise. Exits close the entire position. Entries are market orders with mandatory attached stop and target prices. Estimated loss at stop must be <=1% of equity and initial margin <=90% of available. You may wait on all symbols. Return ONLY a JSON array with one object per symbol using exactly these fields: Symbol, Action, Leverage, Notional, Stop, Target, Reason (a brief rationale). Use numeric zeros for non-entry parameters."
+const chooseTrade = "Bybit Demo one-way USDT perpetuals. You decide when to enter and exit, leverage (integer 1 to each MaxLeverage), notional position value in USDT (NOT margin), stop and target. Candles oldest first: timestamp ms, open, high, low, close, volume. Consider spread, fees, funding and liquidation. Never add to positions. Use open_long/open_short only when flat, close_long for Buy, close_short for Sell, hold or wait otherwise. Exits close the entire position. Entries are market orders with mandatory attached stop and target prices. Choose how much equity to risk per entry given volatility, stop distance, and existing exposure. Initial margin must be <=90% of available. You may wait on all symbols. Return ONLY a JSON array with one object per symbol using exactly these fields: Symbol, Action, Leverage, Notional, Stop, Target, Reason (a brief rationale). Use numeric zeros for non-entry parameters."
 
 type sniperView struct {
 	Contract bybit.Contract
 	Ticker   map[string]string
 	Position bybit.Exposure
 	Candles  map[string][][]string
+}
+
+// ReloadSniperInterval wakes the scheduler after a persisted interval change.
+func (at *AutoTrader) ReloadSniperInterval() {
+	if at.id != store.SniperID(at.userID) {
+		return
+	}
+	select {
+	case at.sniperIntervalChanged <- struct{}{}:
+	default:
+	}
+}
+
+func (at *AutoTrader) sniperInterval(fallback time.Duration) time.Duration {
+	if at.store == nil {
+		return fallback
+	}
+	bot, err := at.store.Trader().GetByID(at.id)
+	if err != nil || !store.ValidSniperInterval(bot.ScanIntervalMinutes) {
+		return fallback
+	}
+	return time.Duration(bot.ScanIntervalMinutes) * time.Minute
 }
 
 func decodeSniper(raw string, v any) error {
