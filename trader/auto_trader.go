@@ -186,10 +186,11 @@ type AutoTrader struct {
 	lastResetTime         time.Time
 	stopUntil             time.Time
 	isRunning             bool
-	isRunningMutex        sync.RWMutex       // Mutex to protect isRunning flag
-	startTime             time.Time          // System start time
-	callCount             int                // AI call count
-	positionFirstSeenTime map[string]int64   // Position first seen time (symbol_side -> timestamp in milliseconds)
+	isRunningMutex        sync.RWMutex     // Mutex to protect isRunning flag
+	startTime             time.Time        // System start time
+	callCount             int              // AI call count
+	positionFirstSeenTime map[string]int64 // Position first seen time (symbol_side -> timestamp in milliseconds)
+	sniperIntervalChanged chan struct{}
 	stopMonitorCh         chan struct{}      // Used to stop monitoring goroutine
 	monitorWg             sync.WaitGroup     // Used to wait for monitoring goroutine to finish
 	peakPnLCache          map[string]float64 // Peak profit cache (symbol -> peak P&L percentage)
@@ -433,6 +434,7 @@ func NewAutoTrader(config AutoTraderConfig, st *store.Store, userID string) (*Au
 		callCount:             0,
 		isRunning:             false,
 		positionFirstSeenTime: make(map[string]int64),
+		sniperIntervalChanged: make(chan struct{}, 1),
 		stopMonitorCh:         make(chan struct{}),
 		monitorWg:             sync.WaitGroup{},
 		peakPnLCache:          make(map[string]float64),
@@ -622,7 +624,11 @@ func (at *AutoTrader) Run() error {
 		}
 	}
 
-	ticker := time.NewTicker(at.config.ScanInterval)
+	scanInterval := at.config.ScanInterval
+	if at.id == store.SniperID(at.userID) {
+		scanInterval = at.sniperInterval(scanInterval)
+	}
+	ticker := time.NewTicker(scanInterval)
 	defer ticker.Stop()
 
 	for {
@@ -635,7 +641,18 @@ func (at *AutoTrader) Run() error {
 		}
 
 		select {
+		case <-at.sniperIntervalChanged:
+			scanInterval = at.sniperInterval(scanInterval)
+			ticker.Reset(scanInterval)
 		case <-ticker.C:
+			if at.id == store.SniperID(at.userID) {
+				next := at.sniperInterval(scanInterval)
+				if next != scanInterval {
+					scanInterval = next
+					ticker.Reset(scanInterval)
+					continue
+				}
+			}
 			if isGridStrategy {
 				if err := at.RunGridCycle(); err != nil {
 					at.logErrorf("❌ Grid execution failed: %v", err)

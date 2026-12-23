@@ -11,7 +11,14 @@ import (
 // static list is the only source of symbols, including after a restart.
 func SniperID(user string) string { return "sniper-" + user }
 
-const SniperName = "Autonomous AI Sniper"
+const (
+	SniperName            = "Autonomous AI Sniper"
+	SniperDefaultInterval = 10
+)
+
+func ValidSniperInterval(minutes int) bool {
+	return minutes >= 1 && minutes <= 1440
+}
 
 // Serialize a watchlist save with the last permission check and order submission.
 // Model calls and market research never hold this lock.

@@ -23,7 +23,7 @@ type sniperState struct {
 }
 
 func (s *Server) sniperState(user string) (sniperState, error) {
-	state := sniperState{Symbols: []string{}, Interval: 5}
+	state := sniperState{Symbols: []string{}, Interval: store.SniperDefaultInterval}
 	id := store.SniperID(user)
 	strategy, e := s.store.Strategy().Get(user, id)
 	if errors.Is(e, gorm.ErrRecordNotFound) {
@@ -86,11 +86,17 @@ func (s *Server) handleSniper(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Symbols  []string `json:"symbols"`
-		Previous []string `json:"previous"`
+		Symbols          []string `json:"symbols"`
+		Previous         []string `json:"previous"`
+		Interval         *int     `json:"interval"`
+		PreviousInterval *int     `json:"previousInterval"`
 	}
 	if c.ShouldBindJSON(&req) != nil || req.Symbols == nil || req.Previous == nil {
 		c.JSON(400, gin.H{"error": "Expected a watchlist and previous symbols"})
+		return
+	}
+	if req.Interval != nil && (!store.ValidSniperInterval(*req.Interval) || req.PreviousInterval == nil) {
+		c.JSON(400, gin.H{"error": "Decision interval must be a whole number between 1 and 1440 minutes"})
 		return
 	}
 	symbols, err := store.SniperSymbols(req.Symbols)
@@ -109,17 +115,34 @@ func (s *Server) handleSniper(c *gin.Context) {
 			}
 		}
 	}
+	intervalChanged := false
 	store.SniperGate.Lock()
-	defer store.SniperGate.Unlock()
+	defer func() {
+		store.SniperGate.Unlock()
+		if intervalChanged && s.traderManager != nil {
+			if bot, err := s.traderManager.GetTrader(store.SniperID(user)); err == nil {
+				bot.ReloadSniperInterval()
+			}
+		}
+	}()
 	latest, err := s.sniperState(user)
 	if err != nil || !slices.Equal(latest.Symbols, req.Previous) || !slices.Equal(state.Symbols, latest.Symbols) {
 		c.JSON(409, gin.H{"error": "Watchlist changed. Reload before saving."})
 		return
 	}
-	if err = s.saveSniper(user, symbols); err != nil {
+	interval := latest.Interval
+	if req.Interval != nil {
+		if latest.Interval != *req.PreviousInterval {
+			c.JSON(409, gin.H{"error": "Decision interval changed. Reload before saving."})
+			return
+		}
+		interval = *req.Interval
+	}
+	if err = s.saveSniper(user, symbols, interval); err != nil {
 		c.JSON(409, gin.H{"error": err.Error()})
 		return
 	}
+	intervalChanged = interval != latest.Interval
 	next, err := s.sniperState(user)
 	if err != nil {
 		SafeInternalError(c, "Cannot reload Sniper", err)
@@ -128,7 +151,7 @@ func (s *Server) handleSniper(c *gin.Context) {
 	c.JSON(200, next)
 }
 
-func (s *Server) saveSniper(user string, symbols []string) error {
+func (s *Server) saveSniper(user string, symbols []string, interval int) error {
 	id := store.SniperID(user)
 	cfg := store.GetDefaultStrategyConfig("en")
 	cfg.CoinSource = store.CoinSourceConfig{SourceType: "static", StaticCoins: symbols}
@@ -150,8 +173,13 @@ func (s *Server) saveSniper(user string, symbols []string) error {
 			return err
 		}
 		var n int64
-		if err = tx.Model(&store.Trader{}).Where("user_id=? AND id=?", user, id).Count(&n).Error; err != nil || n > 0 {
+		botQuery := tx.Model(&store.Trader{}).Where("user_id=? AND id=?", user, id)
+		if err = botQuery.Count(&n).Error; err != nil {
 			return err
+		}
+		if n > 0 {
+			return tx.Model(&store.Trader{}).Where("user_id=? AND id=?", user, id).
+				Update("scan_interval_minutes", interval).Error
 		}
 		var models, accounts []string
 		if err = tx.Model(&store.AIModel{}).Where("user_id=? AND enabled=? AND provider=? AND api_key<>'' AND COALESCE(custom_api_url,'')=''", user, true, "gemini").Pluck("id", &models).Error; err != nil {
@@ -163,7 +191,7 @@ func (s *Server) saveSniper(user string, symbols []string) error {
 		if len(models) != 1 || len(accounts) != 1 {
 			return errConnections
 		}
-		bot := store.Trader{ID: id, StrategyID: id, UserID: user, Name: store.SniperName, AIModelID: models[0], ExchangeID: accounts[0], ScanIntervalMinutes: 5, BTCETHLeverage: 20, AltcoinLeverage: 20}
+		bot := store.Trader{ID: id, StrategyID: id, UserID: user, Name: store.SniperName, AIModelID: models[0], ExchangeID: accounts[0], ScanIntervalMinutes: interval, BTCETHLeverage: 20, AltcoinLeverage: 20}
 		if err = tx.Create(&bot).Error; err != nil {
 			return err
 		}

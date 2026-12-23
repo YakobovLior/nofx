@@ -21,3 +21,5 @@
 .sn-wrap a{font-weight:600;color:#2156d3;font-size:14px;gap:4px}
 .sn-wrap [role=alert]{color:#a92318}
 @media(max-width:760px){.sn-grid{grid-template-columns:1fr}}
+
+.sn-wrap input[type=number]{width:90px;margin-inline-end:4px}
