@@ -186,15 +186,23 @@ export function TerminalDashboard({
     () => api.getTraderConfig(traderId!, true),
     { refreshInterval: 120000, shouldRetryOnError: false }
   )
+  const { data: models } = useSWR(
+    traderId ? ['dashboard-ai-connections', traderId] : null,
+    () => api.getModelConfigs(),
+    { refreshInterval: 30000, revalidateOnFocus: true, shouldRetryOnError: false }
+  )
+  const paidDataEnabled = !!models?.some(
+    (model) => model.provider === 'claw402' && model.enabled && model.has_api_key
+  )
   const { data: realFlow } = useSWR(
-    traderId ? ['flow-markets', traderId] : null,
+    traderId && paidDataEnabled ? ['flow-markets', traderId] : null,
     () => api.getFlowMarkets(selectedTrader?.ai_model, 'mainnet', '1h', 50, true),
     // paid x402 endpoint — poll slowly (5m) to conserve claw402 funds; the
     // topology beam animation is client-side and stays fast regardless
     { refreshInterval: 300000, shouldRetryOnError: false }
   )
   const { data: realSignalRank } = useSWR(
-    traderId ? ['signal-rank', traderId] : null,
+    traderId && paidDataEnabled ? ['signal-rank', traderId] : null,
     () => api.getDirectionChangeLeaderboard(30, true),
     // paid x402 endpoint — poll slowly (5m) to conserve claw402 funds
     { refreshInterval: 300000, shouldRetryOnError: false }
@@ -490,12 +498,12 @@ export function TerminalDashboard({
             {/* cost/liq heatmap works for both synthetic (hip3_perp) and crypto
                 (perp) markets — pass the likely marketType; the component falls
                 back to the other one if the guess is wrong */}
-            <LiquidationMap
+            {paidDataEnabled || on ? <LiquidationMap
               symbol={activeSym}
               demo={on}
               marketType={activeMarketType}
               height={ROW1_H - 130}
-            />
+            /> : <div className="tm-sc">Liquidation map requires an enabled Claw402 connection.</div>}
           </div>
           <div style={{ ...sc, borderRight: cellBorder, height: ROW1_H, overflow: 'hidden' }}>
             <OrderBook symbol={activeRequestSymbol} demo={on} markPrice={positions?.find((p) => baseLabel(p.symbol) === activeSym)?.entry_price} />
@@ -514,14 +522,14 @@ export function TerminalDashboard({
         {/* ── win-rate matrix (holder cost × win-rate grid, claw402 paid data).
               Full-width panel under row 1; long/short grids side by side with
               click-to-drill address lists. ── */}
-        <div style={sc}>
+        {(paidDataEnabled || on) && <><div style={sc}>
           <WinrateMatrix
             symbol={activeSym}
             demo={on}
             marketType={activeMarketType}
           />
         </div>
-        <div className="tm-rule" />
+        <div className="tm-rule" /></>}
 
         {/* orchestration topology — second row, full width (the agent workflow) */}
         <div style={sc}>
@@ -718,7 +726,9 @@ export function TerminalDashboard({
               <span className="tm-sc">Market net inflow · {flow?.data?.window || '1h'} · Vergex</span>
               <span className="tm-sc" style={{ marginLeft: 'auto' }}>{flowItems.length} markets</span>
             </div>
-            <FlowMarkets items={flowItems} window={flow?.data?.window} />
+            {paidDataEnabled || on
+              ? <FlowMarkets items={flowItems} window={flow?.data?.window} />
+              : <div className="tm-sc">Requires an enabled Claw402 connection.</div>}
           </div>
           <div style={{ ...sc, borderRight: cellBorder }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>

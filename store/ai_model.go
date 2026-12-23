@@ -308,6 +308,9 @@ func (s *AIModelStore) ResolveClaw402WalletKey(userID, preferredModelID string) 
 			return "", fmt.Errorf("failed to load selected AI model")
 		}
 		if model.Provider == "claw402" {
+			if !model.Enabled {
+				return "", nil
+			}
 			walletKey := string(model.APIKey)
 			if walletKey == "" {
 				return "", fmt.Errorf("selected claw402 model is missing wallet private key")
@@ -322,7 +325,7 @@ func (s *AIModelStore) ResolveClaw402WalletKey(userID, preferredModelID string) 
 	}
 
 	for _, model := range models {
-		if model == nil || model.Provider != "claw402" {
+		if model == nil || model.Provider != "claw402" || !model.Enabled {
 			continue
 		}
 		if walletKey := string(model.APIKey); walletKey != "" {
