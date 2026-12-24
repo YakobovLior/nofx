@@ -153,6 +153,32 @@ type SniperOrder struct {
 	Reason                 string
 }
 
+// SniperRiskFraction is the planned loss per entry as a fraction of the
+// exchange-reported wallet balance. Fees, slippage and gaps can increase loss.
+const SniperRiskFraction = 0.10
+
+// riskNotional sizes against the rounded stop. Available margin and contract
+// limits may reduce the result below the planned risk budget.
+func (c Contract) riskNotional(o SniperOrder, price, wallet, available float64) (float64, error) {
+	if math.IsNaN(price) || math.IsInf(price, 0) || math.IsNaN(wallet) || math.IsInf(wallet, 0) || math.IsNaN(available) || math.IsInf(available, 0) || math.IsNaN(o.Stop) || math.IsInf(o.Stop, 0) || price <= 0 || wallet <= 0 || available <= 0 || o.Leverage < 1 || o.Leverage > c.MaxLeverage || o.Leverage > 20 || !c.Tick.IsPositive() || !c.Step.IsPositive() {
+		return 0, fmt.Errorf("invalid risk sizing inputs")
+	}
+	stop := decimal.NewFromFloat(o.Stop).Div(c.Tick).Round(0).Mul(c.Tick)
+	p := decimal.NewFromFloat(price)
+	distance := p.Sub(stop).Abs()
+	if !stop.IsPositive() || distance.IsZero() || (o.Action == "open_long" && !stop.LessThan(p)) || (o.Action == "open_short" && !stop.GreaterThan(p)) {
+		return 0, fmt.Errorf("invalid protection levels")
+	}
+	// Quantity * price distance is the estimated loss at the stop.
+	qty := decimal.NewFromFloat(wallet).Mul(decimal.NewFromFloat(SniperRiskFraction)).Div(distance)
+	marginQty := decimal.NewFromFloat(available).Mul(decimal.NewFromFloat(0.9)).Mul(decimal.NewFromInt(int64(o.Leverage))).Div(p)
+	qty = decimal.Min(qty, marginQty, c.MaxQty).Div(c.Step).Floor().Mul(c.Step)
+	if qty.LessThan(c.MinQty) || qty.Mul(p).LessThan(c.MinValue) {
+		return 0, fmt.Errorf("quantity outside contract limits")
+	}
+	return qty.Mul(p).InexactFloat64(), nil
+}
+
 func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[string]any, error) {
 	if c.Symbol != o.Symbol || price <= 0 || o.Notional <= 0 || o.Leverage < 1 || o.Leverage > 20 || o.Leverage > c.MaxLeverage {
 		return nil, fmt.Errorf("invalid symbol, price, size or leverage")
@@ -182,7 +208,7 @@ func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[st
 
 // Submit with attached protection, never cancel existing orders or fall back
 // to the legacy open path (which tolerates failed leverage changes).
-func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior Exposure, allowed func() bool) (string, error) {
+func (t *BybitTrader) SubmitSniper(id string, c Contract, o *SniperOrder, prior Exposure, allowed func() bool) (string, error) {
 	if c.Symbol != o.Symbol {
 		return "", fmt.Errorf("contract mismatch")
 	}
@@ -212,7 +238,12 @@ func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior E
 		}
 		equity, _ := b["totalEquity"].(float64)
 		avail, _ := b["availableBalance"].(float64)
-		p, err = c.entry(o, price, equity, avail)
+		wallet, _ := b["walletRiskBalance"].(float64)
+		o.Notional, err = c.riskNotional(*o, price, wallet, avail)
+		if err != nil {
+			return "", err
+		}
+		p, err = c.entry(*o, price, equity, avail)
 		if err != nil {
 			return "", err
 		}

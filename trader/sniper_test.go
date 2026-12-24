@@ -69,7 +69,7 @@ func TestSniperCycle(t *testing.T) {
 				result := ""
 				switch r.URL.Path {
 				case "/v5/account/wallet-balance":
-					result = `{"list":[{"totalEquity":"1000","totalAvailableBalance":"900"}]}`
+					result = `{"list":[{"totalEquity":"1000","totalWalletBalance":"1000","totalAvailableBalance":"900"}]}`
 				case "/v5/position/list":
 					result = `{"list":[{"symbol":"BTCUSDT","positionIdx":0,"size":"0"}]}`
 					if test.external {
@@ -136,7 +136,7 @@ func TestSniperCycle(t *testing.T) {
 			if !slices.Equal(intervals, test.intervals) || test.external && calls != 0 {
 				t.Fatalf("market intervals=%v, model calls=%d", intervals, calls)
 			}
-			if test.wantOrder && (submitted["qty"] != "0.002" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "52000" || submitted["positionIdx"] != float64(0)) {
+			if test.wantOrder && (submitted["qty"] != "0.01" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "52000" || submitted["positionIdx"] != float64(0)) {
 				t.Fatalf("incorrect protected order: %v", submitted)
 			}
 		})

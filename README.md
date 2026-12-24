@@ -319,3 +319,20 @@ close trigger and available realized P&L for closes. Margin is the filled entry
 notional divided by leverage, allocated to the filled or closed quantity. It
 excludes fees and may differ from exchange margin figures. Unknown triggers or
 missing historical context are shown as unavailable.
+
+
+### Sniper position sizing on Bybit Demo
+
+For each new entry, NOFX calculates quantity using 10% of the latest Bybit
+wallet balance divided by the absolute difference between the current price
+and the tick-rounded stop price. Notional is quantity times price. Gemini
+selects the stop, target and leverage. Quantity is rounded down to the contract
+step and capped by contract limits and 90% of available margin at the selected
+leverage. Orders below exchange minimums are rejected.
+
+For example, a 600 USDT wallet and a 1.5% stop distance imply a 60 USDT
+planned loss and 4,000 USDT notional before rounding and caps. At 20x the
+initial margin is approximately 200 USDT. Each subsequent entry uses the
+latest wallet balance. Existing positions are unchanged. Fees, funding,
+slippage, gaps and liquidation can increase actual losses. Multiple open
+positions can expose the account to more than 10% combined planned loss.
