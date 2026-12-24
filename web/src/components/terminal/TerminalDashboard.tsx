@@ -50,10 +50,6 @@ function fmtUsd(n: number | undefined, signed = false): string {
   const sign = signed && n > 0 ? '+' : n < 0 ? '-' : ''
   return `${sign}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 }
-function fmtPct(n: number | undefined): string {
-  if (n == null || Number.isNaN(n)) return '—'
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
-}
 /** Price with magnitude-aware precision: 64,416 · 184.2 · 2.3775 · 0.0067 */
 function fmtPx(n: number | undefined): string {
   if (n == null || Number.isNaN(n) || n === 0) return '—'
@@ -283,9 +279,8 @@ export function TerminalDashboard({
       : /USDT$/i.test(sourceSymbol) || CRYPTO_MAJORS.has(activeSym) ? 'core_perp' : 'hip3_perp'
   const activeRequestSymbol = activeMarketType === 'hip3_perp' ? `xyz:${activeSym}` : activeSym
 
-  const pnl = account?.total_pnl ?? 0
-  const pnlPct = account?.total_pnl_pct ?? 0
-  const up = pnl >= 0
+  const unrealizedPnl = account?.unrealized_profit
+  const up = (unrealizedPnl ?? 0) >= 0
   const running = status?.is_running
 
   // direction per symbol — priority: AI's actual decision > signal bias >
@@ -446,13 +441,11 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* metric row — "Total P/L" is equity-based (includes unrealized);
-            "Realized P/L" is closed-trades only and matches PF/win-rate/sharpe,
-            so the two never read as contradicting each other */}
+        {/* Unrealized P/L comes from the exchange account. Realized P/L uses closed trades. */}
         <div className="nofx-dashboard-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
           {[
             { l: 'Equity', v: fmtUsd(account?.total_equity), c: 'var(--tm-ink)' },
-            { l: 'Total P/L · incl. unrealized', v: `${fmtUsd(pnl, true)} (${fmtPct(pnlPct)})`, c: up ? 'var(--tm-up)' : 'var(--tm-dn)' },
+            { l: 'Unrealized P/L · active trades', v: fmtUsd(unrealizedPnl, true), c: up ? 'var(--tm-up)' : 'var(--tm-dn)' },
             {
               l: 'Realized P/L · closed trades',
               v: fullStats != null ? fmtUsd(fullStats.total_pnl, true) : '—',
