@@ -1,0 +1,103 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #111722;
+  --canvas: #111722;
+  --surface: #1b2432;
+  --ink: #e4ebf5;
+  --muted: #a0aec2;
+  --line: #344154;
+  --header-bg: #1b2432;
+  --brand: #8ba9ff;
+  --brand-hover: #a6bbff;
+  --brand-soft: #293b60;
+  --foreground: #e4ebf5;
+  --text-primary: #e4ebf5;
+  --text-secondary: #b5c2d4;
+  --text-tertiary: #a0aec2;
+  --panel-bg: #1b2432;
+  --panel-bg-hover: #263347;
+  --panel-border: #344154;
+  --glass-bg: rgba(27, 36, 50, 0.9);
+  --glass-border: #344154;
+  --nofx-bg: #111722;
+  --nofx-glass: rgba(27, 36, 50, 0.9);
+  --nofx-border: #344154;
+  --color-nofx-bg: #111722;
+  --color-nofx-bg-deeper: #263347;
+  --color-nofx-bg-lighter: #1b2432;
+  --color-nofx-text: #e4ebf5;
+  --color-nofx-text-main: #e4ebf5;
+  --color-nofx-text-muted: #a0aec2;
+  --color-nofx-gold: #8ba9ff;
+  --color-nofx-accent: #8ba9ff;
+  --color-nofx-success: #68c895;
+  --color-nofx-danger: #ff837b;
+  --binance-green: #68c895;
+  --binance-red: #ff837b;
+}
+
+[data-theme='dark'] .nofx-shell .nofx-terminal {
+  --tm-paper: #111722;
+  --tm-panel: #1b2432;
+  --tm-ink: #e4ebf5;
+  --tm-ink-2: #bdc9db;
+  --tm-muted: #a0aec2;
+  --tm-hair: #344154;
+  --tm-rule: #344154;
+  --tm-head: #e4ebf5;
+  --tm-red: #8ba9ff;
+  --tm-red-soft: #293b60;
+  --tm-up: #68c895;
+  --tm-dn: #ff837b;
+}
+
+[data-theme='dark'] .nofx-navigation,
+[data-theme='dark'] .nofx-user-menu,
+[data-theme='dark'] .nofx-site-footer,
+[data-theme='dark'] .nofx-shell .nofx-dashboard-body,
+[data-theme='dark'] .nofx-shell .config-connection,
+[data-theme='dark'] .nofx-shell .config-card > footer,
+[data-theme='dark'] .nofx-auth input {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .nofx-shell .config-connection-foot,
+[data-theme='dark'] .nofx-shell .config-connection-main:hover,
+[data-theme='dark'] .nofx-shell .planning-selected,
+[data-theme='dark'] .nofx-shell .planning-composer,
+[data-theme='dark'] .nofx-shell .frontier-starters button,
+[data-theme='dark'] .nofx-user-avatar,
+[data-theme='dark'] .nofx-nav-link:hover {
+  background: #263347;
+  color: var(--ink);
+}
+
+[data-theme='dark'] .nofx-shell .config-next,
+[data-theme='dark'] .nofx-shell .frontier-funding {
+  background: var(--brand-soft);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-nav-link,
+[data-theme='dark'] .nofx-user-button,
+[data-theme='dark'] .nofx-site-footer a,
+[data-theme='dark'] .nofx-site-footer p {
+  color: var(--muted);
+}
+
+[data-theme='dark'] .nofx-brand,
+[data-theme='dark'] .nofx-wordmark,
+[data-theme='dark'] .nofx-shell .frontier-funding-equation strong {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .nofx-shell .config-status.positive {
+  background: #193b32;
+  color: #83dbad;
+}
+
+[data-theme='dark'] .nofx-shell .config-status {
+  background: #263347;
+  color: var(--muted);
+}

@@ -10,7 +10,9 @@ import {
   ChevronRight,
   Plus,
   Pencil,
+  Palette,
 } from 'lucide-react'
+import { readThemePreference, setThemePreference, type ThemePreference } from '../lib/theme'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { api } from '../lib/api'
@@ -18,7 +20,7 @@ import { ExchangeConfigModal } from '../components/trader/ExchangeConfigModal'
 import { ModelConfigModal } from '../components/trader/ModelConfigModal'
 import type { Exchange, AIModel, ExchangeAccountState } from '../types'
 
-type Tab = 'account' | 'models' | 'exchanges'
+type Tab = 'account' | 'models' | 'exchanges' | 'appearance'
 
 function configBadge(label: string, active: boolean) {
   return (
@@ -40,8 +42,9 @@ export function SettingsPage() {
   const [searchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const tab = searchParams.get('tab')
-    return tab === 'models' || tab === 'exchanges' ? tab : 'account'
+    return tab === 'models' || tab === 'exchanges' || tab === 'appearance' ? tab : 'account'
   })
+  const [theme, setTheme] = useState<ThemePreference>(readThemePreference)
 
   // Account state
   const [newPassword, setNewPassword] = useState('')
@@ -345,12 +348,13 @@ export function SettingsPage() {
     { key: 'account', label: 'Account', icon: <User size={16} /> },
     { key: 'models', label: 'AI Models', icon: <Cpu size={16} /> },
     { key: 'exchanges', label: 'Exchanges', icon: <Building2 size={16} /> },
+    { key: 'appearance', label: 'Appearance', icon: <Palette size={16} /> },
   ]
 
   return (
     <div
       className="nofx-settings min-h-screen pt-20 pb-12 px-4"
-      style={{ background: '#f6f8fc' }}
+      style={{ background: 'var(--canvas)' }}
     >
       <div className="max-w-2xl mx-auto">
         <h1 className="text-xl font-bold text-nofx-text mb-6">Settings</h1>
@@ -376,6 +380,35 @@ export function SettingsPage() {
 
         {/* Tab Content */}
         <div className="bg-nofx-bg-lighter backdrop-blur-xl border border-[rgba(25,36,52,0.14)] rounded-2xl p-6">
+          {activeTab === 'appearance' && (
+            <fieldset className="space-y-4">
+              <legend className="text-lg font-semibold text-nofx-text">Appearance</legend>
+              <p className="text-sm text-nofx-text-muted">Choose a theme for this browser.</p>
+              {([
+                ['light', 'Light', 'Always use the light theme.'],
+                ['dark', 'Dark', 'Always use the dark theme.'],
+                ['system', 'System', 'Follow your device appearance.'],
+              ] as const).map(([value, label, description]) => (
+                <label key={value} className="flex cursor-pointer items-center gap-3 rounded-xl border border-nofx-text-muted/30 p-4">
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={value}
+                    checked={theme === value}
+                    onChange={() => {
+                      setTheme(value)
+                      setThemePreference(value)
+                    }}
+                    className="accent-nofx-gold"
+                  />
+                  <span>
+                    <span className="block font-medium text-nofx-text">{label}</span>
+                    <span className="block text-sm text-nofx-text-muted">{description}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {/* Account Tab */}
           {activeTab === 'account' && (
             <div className="space-y-6">
