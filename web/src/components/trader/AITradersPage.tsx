@@ -837,6 +837,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
 
               {configError && <TelegramNotifications />}
 
+              {!isTradersLoading && traders && traders.length === 0 && (
               <section className="config-next">
                 <span className="config-eyebrow">WHAT’S NEXT?</span>
                 <h3>From connections to your first trade.</h3>
@@ -853,6 +854,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   </button>
                 </div>
               </section>
+              )}
             </>
           )}
           {configView === 'autopilot' && (
