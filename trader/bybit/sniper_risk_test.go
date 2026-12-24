@@ -1,11 +1,34 @@
 package bybit
 
 import (
+	"errors"
 	"math"
 	"testing"
 
 	"github.com/shopspring/decimal"
 )
+
+func TestSniperRewardRiskBounds(t *testing.T) {
+	d := decimal.RequireFromString
+	c := Contract{Symbol: "TESTUSDT", MaxLeverage: 20, Tick: d("0.01"), Step: d("0.001"), MinQty: d("0.001"), MinValue: d("5"), MaxQty: d("100000")}
+	for _, tc := range []struct {
+		action       string
+		stop, target float64
+		accepted     bool
+	}{
+		{"open_long", 98.5, 102.25, true},
+		{"open_long", 98.5, 103, true},
+		{"open_long", 98.5, 101.5, false},
+		{"open_long", 98.5, 103.75, false},
+		{"open_short", 101.5, 97.5, true},
+		{"open_short", 101.5, 99, false},
+	} {
+		_, err := c.entry(SniperOrder{Symbol: "TESTUSDT", Action: tc.action, Stop: tc.stop, Target: tc.target, Leverage: 5, Notional: 100}, 100, 600, 600, 1.5, 2)
+		if tc.accepted && err != nil || !tc.accepted && !errors.Is(err, ErrRewardRisk) {
+			t.Fatalf("%+v: unexpected error %v", tc, err)
+		}
+	}
+}
 
 func TestSniperRiskNotional(t *testing.T) {
 	d := decimal.RequireFromString

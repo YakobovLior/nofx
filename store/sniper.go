@@ -13,10 +13,18 @@ import (
 func SniperID(user string) string { return "sniper-" + user }
 
 const (
-	SniperName               = "Autonomous AI Sniper"
-	SniperDefaultInterval    = 10
-	SniperDefaultRiskPercent = 10
+	SniperName                 = "Autonomous AI Sniper"
+	SniperDefaultInterval      = 10
+	SniperDefaultRiskPercent   = 10
+	SniperDefaultMinRewardRisk = 1.5
+	SniperDefaultMaxRewardRisk = 2.0
 )
+
+func ValidSniperRewardRisk(minimum, maximum float64) bool {
+	return !math.IsNaN(minimum) && !math.IsInf(minimum, 0) &&
+		!math.IsNaN(maximum) && !math.IsInf(maximum, 0) &&
+		minimum > 0 && maximum >= minimum
+}
 
 func ValidSniperRiskPercent(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0.1 && v <= 100

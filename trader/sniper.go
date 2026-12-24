@@ -2,6 +2,7 @@ package trader
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -160,7 +161,7 @@ func (at *AutoTrader) runSniper() (err error) {
 		return fmt.Errorf("no demo equity")
 	}
 	sniperConfig, err := at.store.Trader().GetByID(at.id)
-	if err != nil || sniperConfig.UserID != at.userID || !store.ValidSniperRiskPercent(sniperConfig.SniperRiskPercent) {
+	if err != nil || sniperConfig.UserID != at.userID || !store.ValidSniperRiskPercent(sniperConfig.SniperRiskPercent) || !store.ValidSniperRewardRisk(sniperConfig.SniperMinRewardRisk, sniperConfig.SniperMaxRewardRisk) {
 		return fmt.Errorf("invalid Sniper risk setting")
 	}
 	rec.AccountState = store.AccountSnapshot{TotalBalance: equity, AvailableBalance: avail}
@@ -192,7 +193,7 @@ func (at *AutoTrader) runSniper() (err error) {
 		if !at.sniperActive(s.Config) {
 			return fmt.Errorf("stopped or watchlist changed")
 		}
-		data, e := json.Marshal(map[string]any{"equity": equity, "wallet_balance": bal["walletRiskBalance"], "riskPercent": sniperConfig.SniperRiskPercent, "available": avail, "markets": views})
+		data, e := json.Marshal(map[string]any{"equity": equity, "wallet_balance": bal["walletRiskBalance"], "riskPercent": sniperConfig.SniperRiskPercent, "minRewardRisk": sniperConfig.SniperMinRewardRisk, "maxRewardRisk": sniperConfig.SniperMaxRewardRisk, "available": avail, "markets": views})
 		if e != nil {
 			return e
 		}
@@ -226,7 +227,7 @@ func (at *AutoTrader) runSniper() (err error) {
 		}
 	}
 	var orders []bybit.SniperOrder
-	if e := ask(chooseTrade, &orders); e != nil {
+	if e := ask(chooseTrade+" Select a take-profit whose distance from entry is within minRewardRisk to maxRewardRisk times the stop distance. Wait if no credible target fits.", &orders); e != nil {
 		return e
 	}
 	if e := validateActions(orders, views); e != nil {
@@ -252,12 +253,19 @@ func (at *AutoTrader) runSniper() (err error) {
 				store.SniperGate.Lock()
 				defer store.SniperGate.Unlock()
 				cfg, err := at.store.Trader().GetByID(at.id)
-				if err != nil || cfg.UserID != at.userID || !store.ValidSniperRiskPercent(cfg.SniperRiskPercent) {
+				if err != nil || cfg.UserID != at.userID || !store.ValidSniperRiskPercent(cfg.SniperRiskPercent) || !store.ValidSniperRewardRisk(cfg.SniperMinRewardRisk, cfg.SniperMaxRewardRisk) {
 					return "", fmt.Errorf("invalid Sniper risk setting")
 				}
-				return b.SubmitSniper(at.id, v.Contract, &o, v.Position, cfg.SniperRiskPercent, func() bool { return at.sniperActive(s.Config) })
+				return b.SubmitSniper(at.id, v.Contract, &o, v.Position, cfg.SniperRiskPercent, cfg.SniperMinRewardRisk, cfg.SniperMaxRewardRisk, func() bool { return at.sniperActive(s.Config) })
 			}()
 			if e != nil {
+				if errors.Is(e, bybit.ErrRewardRisk) {
+					act.Success = false
+					act.Error = e.Error()
+					rec.Decisions = append(rec.Decisions, act)
+					rec.ExecutionLog = append(rec.ExecutionLog, o.Symbol+" skipped: "+e.Error())
+					continue
+				}
 				if reason := sniperFailureReason(e); reason != "" {
 					model := at.config.CustomModelName
 					if model == "" {

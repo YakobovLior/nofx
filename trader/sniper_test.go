@@ -60,7 +60,7 @@ func TestSniperCycle(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := st.Trader().Create(&store.Trader{ID: id, UserID: user, StrategyID: id, Name: store.SniperName, SniperRiskPercent: 10}); err != nil {
+			if err := st.Trader().Create(&store.Trader{ID: id, UserID: user, StrategyID: id, Name: store.SniperName, SniperRiskPercent: 10, SniperMinRewardRisk: 1.5, SniperMaxRewardRisk: 2}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -130,7 +130,7 @@ func TestSniperCycle(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				return fmt.Sprintf(`[{"Symbol":"BTCUSDT","Action":"open_long","Leverage":%d,"Notional":100,"Stop":40000,"Target":52000,"Reason":"test"}]`, test.leverage), nil
+				return fmt.Sprintf(`[{"Symbol":"BTCUSDT","Action":"open_long","Leverage":%d,"Notional":100,"Stop":40000,"Target":67500,"Reason":"test"}]`, test.leverage), nil
 			}}
 			at := &AutoTrader{id: id, userID: user, store: st, config: AutoTraderConfig{AIModel: "gemini", StrategyID: id}, trader: exchange, mcpClient: model, isRunning: true}
 			err = at.runSniper()
@@ -140,7 +140,7 @@ func TestSniperCycle(t *testing.T) {
 			if !slices.Equal(intervals, test.intervals) || test.external && calls != 0 {
 				t.Fatalf("market intervals=%v, model calls=%d", intervals, calls)
 			}
-			if test.wantOrder && (submitted["qty"] != "0.01" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "52000" || submitted["positionIdx"] != float64(0)) {
+			if test.wantOrder && (submitted["qty"] != "0.01" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "67500" || submitted["positionIdx"] != float64(0)) {
 				t.Fatalf("incorrect protected order: %v", submitted)
 			}
 		})
