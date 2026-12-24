@@ -3,6 +3,7 @@ package store
 import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	"strings"
 	"testing"
 	"time"
 )
@@ -13,7 +14,7 @@ func telegramTestStore(t *testing.T) *Store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = db.AutoMigrate(&TelegramConfig{}, &TelegramFill{}, &TelegramEvent{}); err != nil {
+	if err = db.AutoMigrate(&TelegramConfig{}, &TelegramFill{}, &TelegramEvent{}, &TelegramOrderContext{}, &DecisionRecordDB{}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := NewFromGorm(db)
@@ -92,5 +93,61 @@ func TestTelegramDisabledAndExternalMix(t *testing.T) {
 	e, _ = s.PendingTelegram("u", "tr")
 	if len(e) != 0 {
 		t.Fatal("pending events retained after disabling")
+	}
+}
+
+func TestTelegramMessageDetails(t *testing.T) {
+	t.Setenv("NOFX_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("VITE_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
+	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
+	s := telegramTestStore(t)
+	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UnixMilli() + 100
+	if err := s.SaveTelegramOrderContext(TelegramOrderContext{UserID: "u", TraderID: "tr", OrderID: "open", Symbol: "ETHUSDT", Action: "open_long", Model: "gemini-3.5-flash-lite", Reason: "Momentum breakout", Leverage: 5}); err != nil {
+		t.Fatal(err)
+	}
+	fills := []TelegramFill{
+		{ExecID: "a", OrderID: "open", Symbol: "ETHUSDT", Side: "Buy", LinkID: "sn-tag", Qty: "0.25", ClosedQty: "0", Price: "1570.14", TimeMS: now},
+		{ExecID: "b", OrderID: "tp", Symbol: "ETHUSDT", Side: "Sell", Qty: "0.25", ClosedQty: "0.25", Price: "1595.50", ClosedPnL: "6.34", CloseType: "TakeProfit", TimeMS: now + 1},
+	}
+	if err := s.ApplyTelegramFills("u", "tr", "sn-", fills, now+2); err != nil {
+		t.Fatal(err)
+	}
+	events, err := s.PendingTelegram("u", "tr")
+	if err != nil || len(events) != 2 {
+		t.Fatal(events, err)
+	}
+	if events[0].Message != "ETHUSDT long OPENED\nMargin: 78.51 USDT\nReason: \"Momentum breakout\"\nModel: gemini-3.5-flash-lite" {
+		t.Fatal(events[0].Message)
+	}
+	if events[1].Message != "ETHUSDT long CLOSED\nMargin: 78.51 USDT\nReason: Reached TP (win)\nRealized P&L: 6.34 USDT" {
+		t.Fatal(events[1].Message)
+	}
+	fills[1].ExecID = "c"
+	fills[1].CloseType = "StopLoss"
+	fills[1].ClosedPnL = "-3.00"
+	fills = append(fills[:1], fills[1])
+	fills[0].ExecID = "d"
+	fills[0].OrderID = "open2"
+	fills[0].TimeMS = now + 3
+	fills[1].TimeMS = now + 4
+	if err = s.SaveTelegramOrderContext(TelegramOrderContext{UserID: "u", TraderID: "tr", OrderID: "open2", Action: "open_long", Leverage: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.ApplyTelegramFills("u", "tr", "sn-", fills, now+5); err != nil {
+		t.Fatal(err)
+	}
+	events, _ = s.PendingTelegram("u", "tr")
+	found := false
+	for _, e := range events {
+		if e.ExecID == "c" && strings.Contains(e.Message, "Reached SL (loss)") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing stop-loss reason", events)
 	}
 }

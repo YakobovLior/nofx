@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"nofx/kernel"
+	"nofx/mcp/provider"
 	"nofx/store"
 	"nofx/trader/bybit"
 )
@@ -253,6 +254,13 @@ func (at *AutoTrader) runSniper() (err error) {
 				act.Error = e.Error()
 				rec.Decisions = append(rec.Decisions, act)
 				return e
+			}
+			model := at.config.CustomModelName
+			if model == "" {
+				model = provider.DefaultGeminiModel
+			}
+			if err := at.store.SaveTelegramOrderContext(store.TelegramOrderContext{UserID: at.userID, TraderID: at.id, OrderID: oid, Symbol: o.Symbol, Action: o.Action, Model: model, Reason: o.Reason, Leverage: o.Leverage}); err != nil {
+				at.logWarnf("Could not save Telegram order context")
 			}
 			rec.ExecutionLog = append(rec.ExecutionLog, o.Symbol+" submitted "+oid)
 		}

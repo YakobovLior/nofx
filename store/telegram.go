@@ -1,9 +1,12 @@
 package store
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,8 +30,23 @@ type TelegramFill struct {
 	TraderID                                               string `gorm:"primaryKey"`
 	ExecID                                                 string `gorm:"primaryKey"`
 	Symbol, Side, LinkID, Qty, ClosedQty, Price, ClosedPnL string
+	OrderID, CloseType                                     string
 	TimeMS                                                 int64
 }
+
+// Context is recorded at submission so later model changes cannot rewrite history.
+type TelegramOrderContext struct {
+	UserID                        string `gorm:"primaryKey"`
+	TraderID                      string `gorm:"primaryKey"`
+	OrderID                       string `gorm:"primaryKey"`
+	Symbol, Action, Model, Reason string
+	Leverage                      int
+}
+
+func (s *Store) SaveTelegramOrderContext(c TelegramOrderContext) error {
+	return s.gdb.Clauses(clause.OnConflict{DoNothing: true}).Create(&c).Error
+}
+
 type TelegramEvent struct {
 	UserID   string `gorm:"primaryKey"`
 	TraderID string `gorm:"primaryKey"`
@@ -75,12 +93,12 @@ func (s *Store) SaveTelegram(c TelegramConfig) error {
 
 // Apply confirmed exchange executions and create a durable notification outbox.
 // Replaying the ledger reconstructs ownership across restarts and partial fills.
-func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFill, cursor int64) error {
+func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFill, cursor int64, configuredModel ...string) error {
 	return s.gdb.Transaction(func(tx *gorm.DB) error {
 		for i := range fills {
 			fills[i].UserID = user
 			fills[i].TraderID = trader
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&fills[i]).Error; err != nil {
+			if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "trader_id"}, {Name: "exec_id"}}, DoUpdates: clause.AssignmentColumns([]string{"order_id", "close_type", "closed_pn_l"})}).Create(&fills[i]).Error; err != nil {
 				return err
 			}
 		}
@@ -101,24 +119,79 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 			}
 			return ledger[i].TimeMS < ledger[j].TimeMS
 		})
+		var contexts []TelegramOrderContext
+		if err := tx.Where("user_id = ? AND trader_id = ?", user, trader).Find(&contexts).Error; err != nil {
+			return err
+		}
+		byOrder := map[string]TelegramOrderContext{}
+		for _, c := range contexts {
+			byOrder[c.OrderID] = c
+		}
+		// Older fills predate order context storage. Match their decision log
+		// by symbol, direction and nearby execution time.
+		var history []DecisionRecordDB
+		if err := tx.Select("timestamp", "execution_log", "decisions").Where("trader_id = ?", trader).Order("timestamp DESC").Limit(500).Find(&history).Error; err != nil {
+			return err
+		}
+		fallback := func(f TelegramFill) TelegramOrderContext {
+			for _, r := range history {
+				delta := r.Timestamp.UnixMilli() - f.TimeMS
+				if delta < -120000 || delta > 120000 {
+					continue
+				}
+				var actions []DecisionAction
+				var logs []string
+				if json.Unmarshal([]byte(r.Decisions), &actions) != nil || json.Unmarshal([]byte(r.ExecutionLog), &logs) != nil {
+					continue
+				}
+				submitted := false
+				for _, l := range logs {
+					if strings.HasPrefix(l, f.Symbol+" submitted ") && (f.OrderID == "" || strings.HasSuffix(l, " "+f.OrderID)) {
+						submitted = true
+						break
+					}
+				}
+				if !submitted {
+					continue
+				}
+				for _, a := range actions {
+					if a.Symbol == f.Symbol && a.Success && (a.Action == "open_long" || a.Action == "open_short" || a.Action == "close_long" || a.Action == "close_short") {
+						model := ""
+						if len(configuredModel) > 0 {
+							model = configuredModel[0]
+						}
+						return TelegramOrderContext{Action: a.Action, Reason: a.Reasoning, Leverage: a.Leverage, Model: model}
+					}
+				}
+			}
+			return TelegramOrderContext{}
+		}
 		type position struct {
-			qty   float64
-			side  string
-			owned bool
+			qty, entry, leverage float64
+			side                 string
+			owned                bool
 		}
 		positions := map[string]position{}
 		for _, f := range ledger {
-			var qty, closed float64
-			fmt.Sscan(f.Qty, &qty)
-			fmt.Sscan(f.ClosedQty, &closed)
-			if qty <= 0 {
+			qty, _ := strconv.ParseFloat(f.Qty, 64)
+			closed, _ := strconv.ParseFloat(f.ClosedQty, 64)
+			price, _ := strconv.ParseFloat(f.Price, 64)
+			if qty <= 0 || math.IsNaN(qty) || math.IsInf(qty, 0) {
 				continue
 			}
 			p := positions[f.Symbol]
 			kind := ""
+			ctx, found := byOrder[f.OrderID]
+			if !found && strings.HasPrefix(f.LinkID, tag) {
+				ctx = fallback(f)
+			}
+			margin := 0.0
 			if closed > 0 {
 				if p.owned && p.qty > 0 && p.side != f.Side {
 					kind = "CLOSED"
+					if p.leverage > 0 {
+						margin = closed * p.entry / p.leverage
+					}
 				}
 				p.qty -= closed
 				if p.qty < 1e-10 {
@@ -131,9 +204,21 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 				if p.side != f.Side || !strings.HasPrefix(f.LinkID, tag) {
 					p.owned = false
 				}
+				if p.qty == 0 {
+					p.entry = price
+					p.leverage = float64(ctx.Leverage)
+				} else {
+					p.entry = (p.entry*p.qty + price*qty) / (p.qty + qty)
+					if p.leverage != float64(ctx.Leverage) {
+						p.leverage = 0
+					}
+				}
 				p.qty += qty
 				if p.owned {
 					kind = "OPENED"
+					if ctx.Leverage > 0 {
+						margin = qty * price / float64(ctx.Leverage)
+					}
 				}
 			}
 			positions[f.Symbol] = p
@@ -151,9 +236,54 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 					side = "long"
 				}
 			}
-			msg := fmt.Sprintf("%s %s %s\nQuantity: %s\nFill price: %s", f.Symbol, side, kind, f.Qty, f.Price)
-			if kind == "CLOSED" && f.ClosedPnL != "" {
-				msg += "\nRealized P&L: " + f.ClosedPnL + " USDT"
+			amount := "unavailable"
+			if margin > 0 {
+				amount = fmt.Sprintf("%.2f USDT", margin)
+			}
+			msg := fmt.Sprintf("%s %s %s\nMargin: %s", f.Symbol, side, kind, amount)
+			if kind == "OPENED" {
+				reason := shortTelegramReason(ctx.Reason)
+				if reason == "" {
+					reason = "Unavailable"
+				}
+				model := ctx.Model
+				if model == "" && len(configuredModel) > 0 {
+					model = configuredModel[0]
+				}
+				if model == "" {
+					model = "Unknown"
+				}
+				msg += fmt.Sprintf("\nReason: %q\nModel: %s", reason, model)
+			} else {
+				reason := "Close reason unavailable"
+				switch strings.ToLower(f.CloseType) {
+				case "stoploss", "partialstoploss", "createbystoploss":
+					reason = "Reached SL"
+				case "takeprofit", "partialtakeprofit", "createbytakeprofit":
+					reason = "Reached TP"
+				case "trailingstop", "createbytrailingstop":
+					reason = "Trailing stop"
+				default:
+					if strings.HasPrefix(ctx.Action, "close_") {
+						reason = "AI exit"
+						if r := shortTelegramReason(ctx.Reason); r != "" {
+							reason += ": " + r
+						}
+					}
+				}
+				if pnl, e := strconv.ParseFloat(f.ClosedPnL, 64); e == nil {
+					if reason == "Reached TP" || reason == "Reached SL" {
+						if pnl > 0 {
+							reason += " (win)"
+						} else if pnl < 0 {
+							reason += " (loss)"
+						}
+					}
+				}
+				msg += "\nReason: " + reason
+				if f.ClosedPnL != "" {
+					msg += "\nRealized P&L: " + f.ClosedPnL + " USDT"
+				}
 			}
 			event := TelegramEvent{UserID: user, TraderID: trader, ExecID: f.ExecID, Message: msg}
 			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&event).Error; err != nil {
@@ -211,4 +341,17 @@ func (s *Store) EnabledTelegram() ([]TelegramConfig, error) {
 	var configs []TelegramConfig
 	err := s.gdb.Where("enabled = ?", true).Find(&configs).Error
 	return configs, err
+}
+
+func shortTelegramReason(s string) string {
+	// Legacy decision reasons include a timeframe and notional prefix.
+	if parts := strings.Split(s, " · "); len(parts) == 3 && strings.HasSuffix(parts[1], " USDT") {
+		s = parts[2]
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) > 240 {
+		s = string(r[:237]) + "..."
+	}
+	return s
 }

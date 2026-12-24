@@ -311,4 +311,8 @@ ownership cannot be established are skipped. The initial history lookup covers
 up to seven days, so older positions may lack an ownership record. Alerts
 continue when Autopilot is stopped while the backend remains online. Delivery
 failures are retried while notifications are enabled. Telegram receives trade
-symbols, direction, quantity, fill price and available realized P&L.
+symbols, direction, estimated initial margin, AI reason and model for opens, and
+close trigger and available realized P&L for closes. Margin is the filled entry
+notional divided by leverage, allocated to the filled or closed quantity. It
+excludes fees and may differ from exchange margin figures. Unknown triggers or
+missing historical context are shown as unavailable.
