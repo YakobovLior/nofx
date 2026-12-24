@@ -156,7 +156,7 @@ function AppChrome({
   return (
     <div
       className="nofx-shell min-h-screen"
-      style={{ background: '#f6f8fc', color: '#192434' }}
+      style={{ background: 'var(--canvas)', color: 'var(--ink)' }}
     >
       <HeaderBar
         isLoggedIn={!!user}

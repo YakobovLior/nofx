@@ -34,6 +34,12 @@
   --color-nofx-danger: #ff837b;
   --binance-green: #68c895;
   --binance-red: #ff837b;
+  --text-disabled: #77879d;
+  --panel-bg-hover: #263347;
+  --nofx-gold: #8ba9ff;
+  --accent: #8ba9ff;
+  --binance-green-bg: rgba(104, 200, 149, 0.15);
+  --binance-red-bg: rgba(255, 131, 123, 0.15);
 }
 
 [data-theme='dark'] .nofx-shell .nofx-terminal {
@@ -100,4 +106,248 @@
 [data-theme='dark'] .nofx-shell .config-status {
   background: #263347;
   color: var(--muted);
+}
+
+/* Configuration cards and controls use the shared surface palette. */
+[data-theme='dark'] .nofx-shell .config-card,
+[data-theme='dark'] .nofx-shell .config-autopilot-actions,
+[data-theme='dark'] .nofx-shell .config-autopilot-actions > button:not(.config-primary),
+[data-theme='dark'] .nofx-shell .config-next button,
+[data-theme='dark'] .nofx-shell .config-add,
+[data-theme='dark'] .nofx-shell .config-refresh,
+[data-theme='dark'] .nofx-shell .telegram-settings input:not([type='checkbox']),
+[data-theme='dark'] .nofx-shell .config-provider-icon,
+[data-theme='dark'] .nofx-shell .config-empty button {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-shell .config-card > header,
+[data-theme='dark'] .nofx-shell .config-connection-foot,
+[data-theme='dark'] .nofx-shell .config-card > footer {
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-shell .config-sidebar > button:hover,
+[data-theme='dark'] .nofx-shell .config-sidebar > button[aria-current='page'],
+[data-theme='dark'] .nofx-shell .config-sidebar > button b,
+[data-theme='dark'] .nofx-shell .config-next {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-shell .config-sidebar > button,
+[data-theme='dark'] .nofx-shell .config-sidebar > button small,
+[data-theme='dark'] .nofx-shell .config-sidebar-note p,
+[data-theme='dark'] .nofx-shell .config-nav-label,
+[data-theme='dark'] .nofx-shell .config-sidebar-note strong,
+[data-theme='dark'] .nofx-shell .config-autopilot-actions p,
+[data-theme='dark'] .nofx-shell .config-empty p,
+[data-theme='dark'] .nofx-shell .config-empty h3,
+[data-theme='dark'] .nofx-shell .config-loading,
+[data-theme='dark'] .nofx-shell .config-refresh,
+[data-theme='dark'] .nofx-shell .config-account-available,
+[data-theme='dark'] .nofx-shell .config-connection-name > span,
+[data-theme='dark'] .nofx-shell .config-card header p {
+  color: var(--muted);
+}
+
+[data-theme='dark'] .nofx-shell .config-sidebar > button[aria-current='page'] {
+  color: var(--brand);
+}
+
+[data-theme='dark'] .nofx-shell .config-account-balance strong,
+[data-theme='dark'] .nofx-shell .config-wallet-info strong {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .nofx-shell .config-page .config-primary {
+  background: #315ac4;
+  border-color: #5279de;
+  color: #fff;
+}
+
+/* Sniper and its mode switch have their own page styles. */
+[data-theme='dark'] .sn-modes,
+[data-theme='dark'] .sn-wrap {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .sn-wrap section,
+[data-theme='dark'] .sn-modes button,
+[data-theme='dark'] .sn-wrap button,
+[data-theme='dark'] .sn-wrap input {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .sn-wrap p,
+[data-theme='dark'] .sn-wrap dt {
+  color: var(--muted);
+}
+
+[data-theme='dark'] .sn-modes [aria-pressed='true'],
+[data-theme='dark'] .sn-wrap button.sn-primary {
+  background: #315ac4;
+  color: #fff;
+  border-color: #5279de;
+}
+
+[data-theme='dark'] .sn-coins button {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+[data-theme='dark'] .sn-wrap .sn-kicker,
+[data-theme='dark'] .sn-wrap strong,
+[data-theme='dark'] .sn-wrap [role='status'] {
+  color: var(--binance-green);
+}
+
+[data-theme='dark'] .sn-wrap a {
+  color: var(--brand);
+}
+
+[data-theme='dark'] .sn-wrap [role='alert'] {
+  color: var(--binance-red);
+}
+
+[data-theme='dark'] .sn-wrap dl .sn-line {
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .planning-page {
+  color-scheme: dark;
+  --line: #344154;
+  --panel-bg: #1b2432;
+  --panel-bg-hover: #263347;
+  --accent: #8ba9ff;
+}
+
+[data-theme='dark'] .planning-page .planning-primary {
+  background: #315ac4;
+  color: #fff;
+}
+
+[data-theme='dark'] .nofx-nav-link[aria-current='page'] {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+[data-theme='dark'] .nofx-shell .nofx-strategy-heading,
+[data-theme='dark'] .nofx-shell .frontier-welcome,
+[data-theme='dark'] .nofx-shell .planning-assistant,
+[data-theme='dark'] .nofx-shell .planning-composer {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-shell .planning-selected,
+[data-theme='dark'] .nofx-shell .frontier-starters button,
+[data-theme='dark'] .nofx-shell .planning-composer,
+[data-theme='dark'] .nofx-shell .planning-composer textarea {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .nofx-shell .frontier-welcome p,
+[data-theme='dark'] .nofx-shell .frontier-welcome-note,
+[data-theme='dark'] .nofx-shell .nofx-dashboard-heading > span {
+  color: var(--muted);
+}
+
+/* The embedded Vergex page is controlled by its own origin. */
+[data-theme='dark'] iframe {
+  color-scheme: dark;
+}
+
+[data-theme='dark'] .nofx-flow-landing,
+[data-theme='dark'] .flow-local {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .flow-product-preview,
+[data-theme='dark'] .flow-local > a {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .flow-preview-plans [data-selected='true'] {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+
+[data-theme='dark'] .flow-hero-actions > a:not(.flow-primary),
+[data-theme='dark'] .flow-hero-trust,
+[data-theme='dark'] .flow-preview-header small,
+[data-theme='dark'] .flow-preview-market span,
+[data-theme='dark'] .flow-preview-plans span,
+[data-theme='dark'] .flow-preview-plans small,
+[data-theme='dark'] .flow-preview-bottom,
+[data-theme='dark'] .flow-exchanges > span,
+[data-theme='dark'] .flow-exchanges b,
+[data-theme='dark'] .flow-section-heading p,
+[data-theme='dark'] .flow-features article p,
+[data-theme='dark'] .flow-local p {
+  color: var(--muted);
+}
+
+[data-theme='dark'] .flow-hero-actions > a.flow-primary {
+  background: #315ac4;
+  color: #fff;
+}
+
+[data-theme='dark'] .ai-wallet-setup {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-model,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-panel,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-welcome,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-balance,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-panel > input,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-key {
+  background: #263347;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+[data-theme='dark'] .ai-wallet-setup p,
+[data-theme='dark'] .ai-wallet-setup small,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-muted,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-link,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-custody,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-advanced {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-balance strong {
+  color: var(--ink);
+}
+
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-network,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-icon,
+[data-theme='dark'] .ai-wallet-setup .ai-wallet-model-grid button[aria-pressed='true'] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+[data-theme='dark'] .ai-wallet-backup,
+[data-theme='dark'] .ai-wallet-backup input,
+[data-theme='dark'] .ai-wallet-backup button {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }

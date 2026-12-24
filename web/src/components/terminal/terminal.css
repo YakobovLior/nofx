@@ -43,6 +43,25 @@
   background: var(--dashboard-divider);
 }
 
+/* Increase reading size within the existing dashboard grid and scroll areas. */
+.nofx-dashboard .tm-sc {
+  font-size: 12px !important;
+}
+
+.nofx-dashboard .tm-px {
+  font-size: 13px !important;
+}
+
+.nofx-dashboard table.tm-mono,
+.nofx-dashboard .tm-dashboard-pair .tm-mono {
+  font-size: 12px !important;
+}
+
+.nofx-dashboard .tm-dashboard-pair > * {
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .tm-dashboard-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

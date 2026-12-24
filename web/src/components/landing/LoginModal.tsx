@@ -22,7 +22,7 @@ export default function LoginModal({ onClose, language }: LoginModalProps) {
       <motion.div
         className="relative max-w-md w-full rounded-2xl p-8"
         style={{
-          background: '#ffffff',
+          background: 'var(--surface)',
           border: '1px solid rgba(41,91,232, 0.2)',
         }}
         initial={{ scale: 0.9, y: 50 }}
@@ -41,7 +41,7 @@ export default function LoginModal({ onClose, language }: LoginModalProps) {
         </motion.button>
         <h2
           className="text-2xl font-bold mb-6"
-          style={{ color: '#192434' }}
+          style={{ color: 'var(--ink)' }}
         >
           {t('accessNofxPlatform', language)}
         </h2>
