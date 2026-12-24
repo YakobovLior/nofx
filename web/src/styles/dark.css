@@ -167,6 +167,16 @@
   color: var(--ink);
 }
 
+[data-theme='dark'] .telegram-modal .telegram-actions > button {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--brand);
+}
+[data-theme='dark'] .telegram-modal .telegram-actions > button.config-primary {
+  background: #315ac4;
+  border-color: #5279de;
+  color: #fff;
+}
 [data-theme='dark'] .nofx-shell .config-page .config-primary {
   background: #315ac4;
   border-color: #5279de;
@@ -355,3 +365,7 @@
   border-color: var(--line);
   color: var(--ink);
 }
+
+[data-theme='dark'] .telegram-modal .telegram-settings input:not([type='checkbox']) { background: var(--surface); color: var(--ink); border-color: var(--line); }
+[data-theme='dark'] .telegram-modal .config-status.positive { background: #183c32; color: #78d6a5; }
+[data-theme='dark'] .telegram-modal .telegram-toggle.negative { background: #482b32; color: #ffaaa4; }

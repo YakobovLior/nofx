@@ -985,6 +985,25 @@ html {
   padding: 12px 18px;
   font-size: 13px;
 }
+.telegram-modal .telegram-actions > button {
+  padding: 8px 11px;
+  border: 1px solid #dbe4f4;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 500;
+}
+.telegram-modal .telegram-actions > button.config-primary {
+  background: var(--brand);
+  color: #fff;
+}
+.telegram-modal .telegram-actions > button:not(:disabled):hover {
+  border-color: var(--brand);
+}
+.telegram-modal .telegram-actions > button.config-primary:not(:disabled):hover {
+  background: var(--brand-hover);
+}
 .nofx-shell .config-refresh {
   border-color: var(--line);
   color: #637087;
@@ -1540,3 +1559,42 @@ html {
 .nofx-shell .config-next small {
   color: var(--muted);
 }
+
+.telegram-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 55%);
+}
+.telegram-modal {
+  width: min(100%, 480px);
+  max-height: 90vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+.telegram-modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.telegram-modal-heading button { color: var(--muted); }
+.telegram-modal .telegram-settings { min-height: 0; background: transparent; }
+.telegram-modal .telegram-toggle { align-self: flex-end; margin-left: 0; justify-self: end; }
+.telegram-modal footer { padding: 16px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.telegram-modal .config-status {
+  border-radius: 6px;
+  font-size: 10px;
+  padding: 3px 7px;
+}
+.telegram-modal .config-status.positive { background: #edf8f2; color: #268058; }
+.telegram-modal .telegram-toggle.negative { background: #fcebea; color: #b52f29; }
