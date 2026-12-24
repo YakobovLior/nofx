@@ -83,8 +83,8 @@ export function TelegramNotifications() {
   return <section className="config-card" aria-labelledby="telegram-title">
     <header>
       <div className="config-section-icon"><Send size={20} /></div>
-      <div><h2 id="telegram-title">Telegram notifications</h2>
-        <p>Receive Bybit Demo Sniper trade alerts with a [NOFX] label.</p></div>
+      <div><h2 id="telegram-title">Trade notifications</h2>
+        <p>Configure notifications channel for live trade information.</p></div>
     </header>
     <div className="config-card-body">
       <article className="config-connection">
@@ -94,7 +94,7 @@ export function TelegramNotifications() {
           <span className={'config-status ' + (settings.enabled ? 'positive' : '')}>{loaded ? settings.enabled ? 'Enabled' : 'Disabled' : 'Loading…'}</span>
           <ArrowUpRight size={14} />
         </button>
-        <div className="config-connection-foot"><span>Trade alerts</span><button disabled={!loaded} onClick={showSettings}>Manage connection</button></div>
+        <div className="config-connection-foot"><span>Notifications are labeld with [NOFX].</span><button disabled={!loaded} onClick={showSettings}>Manage connection</button></div>
       </article>
       {!open && notice && <p role="status">{notice}</p>}
     </div>
