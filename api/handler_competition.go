@@ -121,11 +121,7 @@ func (s *Server) handleCompetition(c *gin.Context) {
 	c.JSON(http.StatusOK, competition)
 }
 
-// handleEquityHistory returns equity history for a trader. This endpoint is
-// PUBLIC (used by the competition leaderboard), so it cannot use the
-// authenticated getTraderFromQuery helper. Instead, it validates that the
-// requested trader has explicitly opted into the public competition via
-// show_in_competition=true. Traders without that flag are not exposed.
+// handleEquityHistory returns history for the authenticated owner.
 func (s *Server) handleEquityHistory(c *gin.Context) {
 	traderID := c.Query("trader_id")
 	if traderID == "" {
@@ -137,8 +133,8 @@ func (s *Server) handleEquityHistory(c *gin.Context) {
 		SafeNotFound(c, "Trader")
 		return
 	}
-	if !trader.ShowInCompetition {
-		// Do not leak that a private trader exists; report not found.
+	if trader.UserID != c.GetString("user_id") {
+		// Do not disclose another user’s trader.
 		SafeNotFound(c, "Trader")
 		return
 	}

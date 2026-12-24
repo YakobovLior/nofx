@@ -85,12 +85,6 @@ export default function HeaderBar({
       label: t('strategyNav', language),
       auth: true,
     },
-    {
-      page: 'competition',
-      path: ROUTES.competition,
-      label: t('realtimeNav', language),
-      auth: true,
-    },
     { page: 'faq', path: ROUTES.faq, label: 'Help', auth: false },
   ]
   const open = (tab: (typeof tabs)[number]) => {

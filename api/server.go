@@ -189,13 +189,7 @@ func (s *Server) setupRoutes() {
 		api.GET("/crypto/config", s.cryptoHandler.HandleGetCryptoConfig)
 		api.GET("/crypto/public-key", s.cryptoHandler.HandleGetPublicKey)
 
-		// Public competition data (no authentication required)
-		s.route(api, "GET", "/traders", "Public trader list", s.handlePublicTraderList)
-		s.route(api, "GET", "/competition", "Public competition data", s.handlePublicCompetition)
-		s.route(api, "GET", "/top-traders", "Top traders leaderboard", s.handleTopTraders)
-		s.route(api, "GET", "/equity-history", "Equity history for a trader", s.handleEquityHistory)
-		s.route(api, "POST", "/equity-history-batch", "Batch equity history for multiple traders", s.handleEquityHistoryBatch)
-		s.route(api, "GET", "/traders/:id/public-config", "Public trader configuration", s.handleGetPublicTraderConfig)
+		// Public market data
 
 		// Market data (no authentication required)
 		s.route(api, "GET", "/klines", "Candlestick data (?symbol=&interval=&limit=)", s.handleKlines)
@@ -224,6 +218,7 @@ func (s *Server) setupRoutes() {
 		protected := api.Group("/", s.authMiddleware())
 		s.registerPlanning(api, protected)
 		s.telegramRoutes(protected)
+		s.route(protected, "GET", "/equity-history", "Equity history for your trader", s.handleEquityHistory)
 		// UI-only secret export: do not register in the AI route/tool catalog.
 		protected.POST("/wallet/export", s.handleWalletExport)
 		{
@@ -295,13 +290,6 @@ Returns the same shape as GET /api/traders/:id/preflight. Use this before POST /
 				`:id = trader_id from GET /api/my-traders.
 Body: {"symbol":"<string, e.g. BTCUSDT — must match an open position symbol from GET /api/positions>"}`,
 				s.handleClosePosition)
-			s.routeWithSchema(protected, "PUT", "/traders/:id/competition", "Toggle competition leaderboard visibility",
-				`:id = trader_id from GET /api/my-traders.
-Body: {"show_in_competition":<bool>}`,
-				s.handleToggleCompetition)
-			s.routeWithSchema(protected, "GET", "/traders/:id/grid-risk", "Get grid trading risk info",
-				`:id = trader_id from GET /api/my-traders.`,
-				s.handleGetGridRiskInfo)
 
 			// AI cost tracking
 			s.route(protected, "GET", "/ai-costs", "Get AI call costs for a trader (?trader_id=xxx&period=today)", s.handleGetAICosts)
@@ -729,11 +717,7 @@ func (s *Server) Start() error {
 	logger.Infof("📊 API Documentation:")
 	logger.Infof("  • GET  /api/health           - Health check")
 	logger.Infof("  • GET  /api/traders          - Public AI trader leaderboard top 50 (no auth required)")
-	logger.Infof("  • GET  /api/competition      - Public competition data (no auth required)")
-	logger.Infof("  • GET  /api/top-traders      - Top 5 trader data (no auth required, for performance comparison)")
-	logger.Infof("  • GET  /api/equity-history?trader_id=xxx - Public return rate historical data (no auth required, for competition)")
-	logger.Infof("  • GET  /api/equity-history-batch?trader_ids=a,b,c - Batch get historical data (no auth required, performance comparison optimization)")
-	logger.Infof("  • GET  /api/traders/:id/public-config - Public trader config (no auth required, no sensitive info)")
+	logger.Infof("  • GET  /api/equity-history?trader_id=xxx - Owner return rate historical data (authentication required)")
 	logger.Infof("  • POST /api/traders          - Create new AI trader")
 	logger.Infof("  • DELETE /api/traders/:id    - Delete AI trader")
 	logger.Infof("  • POST /api/traders/:id/start - Start AI trader")
