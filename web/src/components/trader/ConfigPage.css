@@ -177,7 +177,18 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
+}
+.config-connections > .config-card:nth-child(-n+2) {
+  display: flex;
+  flex-direction: column;
+}
+.config-connections > .config-card:nth-child(-n+2) > .config-card-body {
+  flex: 1;
+}
+.config-connections > .config-card:nth-child(3) {
+  grid-column: 1;
+  align-self: start;
 }
 .config-card {
   background: white;

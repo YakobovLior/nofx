@@ -830,10 +830,12 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   onExchangeClick={handleExchangeClick}
                   onToggleExchangeAddress={toggleExchangeAddressVisibility}
                   onCopyAddress={handleCopyAddress}
-                />
+                >
+                  <TelegramNotifications />
+                </ConfigStatusGrid>
               )}
 
-              <TelegramNotifications />
+              {configError && <TelegramNotifications />}
 
               <section className="config-next">
                 <span className="config-eyebrow">WHAT’S NEXT?</span>
