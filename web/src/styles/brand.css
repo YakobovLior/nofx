@@ -924,6 +924,14 @@ html {
   background: #edf8f2;
   color: #268058;
 }
+.nofx-shell .telegram-toggle {
+  margin-left: auto;
+  cursor: pointer;
+}
+.nofx-shell .telegram-toggle.negative {
+  background: #fcebea;
+  color: #b52f29;
+}
 .nofx-shell .config-account-balance {
   font-size: 12px;
   margin: 6px 16px 12px;

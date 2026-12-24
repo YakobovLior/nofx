@@ -18,14 +18,16 @@ beforeEach(()=>{
  mocks.post.mockResolvedValue({success:true,data:{ok:true}})
  mocks.crypto.mockResolvedValue({transport_encryption:false})
 })
-it('shows managed credentials without exposing the token and saves preferences',async()=>{
+it('shows managed credentials and saves the notification toggle',async()=>{
  render(<TelegramNotifications />)
- await waitFor(()=>expect(screen.getByLabelText('Enable notifications')).toBeEnabled())
+ const toggle=screen.getByRole('button',{name:'Toggle Telegram notifications'})
+ await waitFor(()=>expect(toggle).toBeEnabled())
  expect(screen.getByLabelText('Bot token')).toBeDisabled()
  expect(screen.getByLabelText('Chat ID')).toBeDisabled()
- fireEvent.click(screen.getByLabelText('Enable notifications'))
- fireEvent.click(screen.getByRole('button',{name:'Save settings'}))
+ expect(screen.queryByRole('checkbox')).toBeNull()
+ fireEvent.click(toggle)
  await waitFor(()=>expect(mocks.put).toHaveBeenCalledWith('/api/telegram-notifications',expect.objectContaining({enabled:true,botToken:'',chatId:'123'})))
+ expect(toggle).toHaveAttribute('aria-pressed','true')
  expect(await screen.findByRole('status')).toHaveTextContent('Telegram settings saved.')
 })
 it('sends a test only when explicitly clicked',async()=>{
@@ -37,12 +39,12 @@ it('sends a test only when explicitly clicked',async()=>{
  await waitFor(()=>expect(mocks.post).toHaveBeenCalledWith('/api/telegram-notifications/test',{}))
 })
 
-it('saves the order failure preference',async()=>{
+it('keeps the previous state when toggling fails',async()=>{
+ mocks.put.mockResolvedValueOnce({success:false,message:'Invalid credentials'})
  render(<TelegramNotifications />)
- const box=screen.getByLabelText('Order failed or blocked')
- await waitFor(()=>expect(box).toBeEnabled())
- expect(box).toBeChecked()
- fireEvent.click(box)
- fireEvent.click(screen.getByRole('button',{name:'Save settings'}))
- await waitFor(()=>expect(mocks.put).toHaveBeenCalledWith('/api/telegram-notifications',expect.objectContaining({notifyRejected:false})))
+ const toggle=screen.getByRole('button',{name:'Toggle Telegram notifications'})
+ await waitFor(()=>expect(toggle).toBeEnabled())
+ fireEvent.click(toggle)
+ expect(await screen.findByRole('status')).toHaveTextContent('Invalid credentials')
+ expect(toggle).toHaveAttribute('aria-pressed','false')
 })

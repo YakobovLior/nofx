@@ -130,7 +130,7 @@ export function ConfigStatusGrid({
                 <button
                   className="config-connection-main"
                   onClick={() => onModelClick(model.id)}
-                  aria-label={`Edit ${model.name}`}
+                  aria-label={`Edit ${model.customModelName?.trim() || model.name}`}
                 >
                   <span className="config-provider-icon">
                     {getModelIcon(model.provider || model.id, {
@@ -139,9 +139,9 @@ export function ConfigStatusGrid({
                     }) || <Brain size={22} />}
                   </span>
                   <span className="config-connection-name">
-                    <strong>{model.name}</strong>
+                    <strong>{model.customModelName?.trim() || model.name}</strong>
                     <span>
-                      {model.customModelName ||
+                      {model.customModelName?.trim() ? model.provider :
                         AI_PROVIDER_CONFIG[model.provider]?.defaultModel ||
                         model.provider}
                     </span>

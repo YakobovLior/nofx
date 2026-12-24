@@ -107,6 +107,10 @@
   background: #263347;
   color: var(--muted);
 }
+[data-theme='dark'] .nofx-shell .telegram-toggle.negative {
+  background: #482b32;
+  color: #ffaaa4;
+}
 
 /* Configuration cards and controls use the shared surface palette. */
 [data-theme='dark'] .nofx-shell .config-card,

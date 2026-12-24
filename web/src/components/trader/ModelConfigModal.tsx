@@ -437,7 +437,7 @@ function StandardProviderConfigForm({
         </div>
         <div className="flex-1">
           <div className="font-semibold text-lg" style={{ color: 'var(--ink)' }}>
-            {getShortName(selectedModel.name)}
+            {selectedModel.customModelName?.trim() || getShortName(selectedModel.name)}
           </div>
           <div className="text-xs" style={{ color: '#707e92' }}>
             {selectedModel.provider} •{' '}

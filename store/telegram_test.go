@@ -29,7 +29,7 @@ func TestTelegramFillsOwnershipAndDeduplication(t *testing.T) {
 	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
 	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
 	s := telegramTestStore(t)
-	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+	if err := s.UpdateTelegram("u", "123:abc", "456", true); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _ := s.TelegramConfig("u")
@@ -71,7 +71,7 @@ func TestTelegramDisabledAndExternalMix(t *testing.T) {
 	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
 	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
 	s := telegramTestStore(t)
-	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+	if err := s.UpdateTelegram("u", "123:abc", "456", true); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UnixMilli() + 100
@@ -87,7 +87,7 @@ func TestTelegramDisabledAndExternalMix(t *testing.T) {
 	if len(e) != 1 {
 		t.Fatalf("expected only initial open, got %v", e)
 	}
-	if err := s.UpdateTelegram("u", "", "456", false, true, true); err != nil {
+	if err := s.UpdateTelegram("u", "", "456", false); err != nil {
 		t.Fatal(err)
 	}
 	e, _ = s.PendingTelegram("u", "tr")
@@ -102,7 +102,7 @@ func TestTelegramMessageDetails(t *testing.T) {
 	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
 	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
 	s := telegramTestStore(t)
-	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+	if err := s.UpdateTelegram("u", "123:abc", "456", true); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UnixMilli() + 100
@@ -152,13 +152,13 @@ func TestTelegramMessageDetails(t *testing.T) {
 	}
 }
 
-func TestTelegramFailurePreference(t *testing.T) {
+func TestTelegramAlwaysSendsFailuresWhenEnabled(t *testing.T) {
 	t.Setenv("NOFX_TELEGRAM_BOT_TOKEN", "")
 	t.Setenv("VITE_TELEGRAM_BOT_TOKEN", "")
 	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
 	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
 	s := telegramTestStore(t)
-	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true, true); err != nil {
+	if err := s.UpdateTelegram("u", "123:abc", "456", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.QueueTelegramFailure("u", "tr", "ETHUSDT", "ORDER BLOCKED", "Insufficient available margin", "gemini-3.5-flash-lite"); err != nil {
@@ -168,19 +168,24 @@ func TestTelegramFailurePreference(t *testing.T) {
 	if len(events) != 1 || !strings.Contains(events[0].Message, "Insufficient available margin") {
 		t.Fatal(events)
 	}
-	if err := s.UpdateTelegram("u", "", "456", true, true, true, false); err != nil {
+	if err := s.UpdateTelegram("u", "", "456", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.gdb.Model(&TelegramConfig{}).Where("user_id = ?", "u").Updates(map[string]interface{}{
+		"notify_opened": false, "notify_closed": false, "notify_rejected": false,
+	}).Error; err != nil {
 		t.Fatal(err)
 	}
 	cfg, _ := s.TelegramConfig("u")
-	if cfg.NotifyRejected {
-		t.Fatal("preference not saved")
+	if !cfg.NotifyOpened || !cfg.NotifyClosed || !cfg.NotifyRejected {
+		t.Fatal("legacy preferences must not disable notifications")
 	}
 	if err := s.QueueTelegramFailure("u", "tr", "ETHUSDT", "ORDER BLOCKED", "Insufficient available margin", "model"); err != nil {
 		t.Fatal(err)
 	}
 	events, _ = s.PendingTelegram("u", "tr")
-	if len(events) != 0 {
-		t.Fatal("disabled failure alerts queued")
+	if len(events) != 2 {
+		t.Fatal("failure alert was not queued")
 	}
 }
 

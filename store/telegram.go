@@ -67,6 +67,9 @@ func (s *Store) TelegramConfig(user string) (TelegramConfig, error) {
 	} else if e != gorm.ErrRecordNotFound {
 		return c, e
 	}
+	// Older configurations may have disabled individual event types.
+	// All event types are now enabled whenever Telegram is enabled.
+	c.NotifyOpened, c.NotifyClosed, c.NotifyRejected = true, true, true
 	return c, nil
 }
 func TelegramEnv() (string, string) {
@@ -225,7 +228,7 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 				}
 			}
 			positions[f.Symbol] = p
-			if f.TimeMS < cfg.EnabledAt || kind == "" || kind == "OPENED" && !cfg.NotifyOpened || kind == "CLOSED" && !cfg.NotifyClosed {
+			if f.TimeMS < cfg.EnabledAt || kind == "" {
 				continue
 			}
 			side := "long"
@@ -306,7 +309,7 @@ func (s *Store) PendingTelegram(user, trader string) ([]TelegramEvent, error) {
 func (s *Store) MarkTelegramSent(e TelegramEvent) error {
 	return s.gdb.Model(&TelegramEvent{}).Where("user_id = ? AND trader_id = ? AND exec_id = ?", e.UserID, e.TraderID, e.ExecID).Update("sent", true).Error
 }
-func (s *Store) UpdateTelegram(user, token, chat string, enabled, opened, closed bool, rejected ...bool) error {
+func (s *Store) UpdateTelegram(user, token, chat string, enabled bool) error {
 	c, err := s.TelegramConfig(user)
 	if err != nil {
 		return err
@@ -329,23 +332,10 @@ func (s *Store) UpdateTelegram(user, token, chat string, enabled, opened, closed
 		c.CursorMS = 0
 	}
 	c.Enabled = enabled
-	c.NotifyOpened = opened
-	c.NotifyClosed = closed
-	if len(rejected) > 0 {
-		c.NotifyRejected = rejected[0]
-	}
+	c.NotifyOpened, c.NotifyClosed, c.NotifyRejected = true, true, true
 	return s.gdb.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&c).Error; err != nil {
 			return err
-		}
-		// GORM applies default:true on inserts; preserve an explicit false.
-		if err := tx.Model(&TelegramConfig{}).Where("user_id = ?", user).Update("notify_rejected", c.NotifyRejected).Error; err != nil {
-			return err
-		}
-		if !c.NotifyRejected {
-			if err := tx.Where("user_id = ? AND sent = ? AND exec_id LIKE ?", user, false, "failure-%").Delete(&TelegramEvent{}).Error; err != nil {
-				return err
-			}
 		}
 		if !enabled {
 			return tx.Where("user_id = ? AND sent = ?", user, false).Delete(&TelegramEvent{}).Error
@@ -392,7 +382,7 @@ func (s *Store) QueueTelegramFailure(user, trader, symbol, action, reason, model
 	if err != nil {
 		return err
 	}
-	if !cfg.Enabled || !cfg.NotifyRejected {
+	if !cfg.Enabled {
 		return nil
 	}
 	msg := fmt.Sprintf("%s %s\nReason: %s\nModel: %s", symbol, strings.ToUpper(action), reason, model)

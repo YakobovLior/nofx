@@ -503,7 +503,7 @@ export function SettingsPage() {
                         </div>
                         <div className="text-left">
                           <p className="text-sm font-medium text-nofx-text">
-                            {model.name}
+                            {model.customModelName?.trim() || model.name}
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <p className="text-xs text-nofx-text-muted">

@@ -19,12 +19,9 @@ import (
 )
 
 type telegramRequest struct {
-	BotToken       string `json:"botToken"`
-	ChatID         string `json:"chatId"`
-	Enabled        bool   `json:"enabled"`
-	NotifyOpened   bool   `json:"notifyOpened"`
-	NotifyClosed   bool   `json:"notifyClosed"`
-	NotifyRejected *bool  `json:"notifyRejected"`
+	BotToken string `json:"botToken"`
+	ChatID   string `json:"chatId"`
+	Enabled  bool   `json:"enabled"`
 }
 
 func (s *Server) telegramRoutes(r *gin.RouterGroup) {
@@ -78,11 +75,7 @@ func (s *Server) putTelegram(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "Enter a valid bot token and chat ID"})
 		return
 	}
-	rejected := current.NotifyRejected
-	if req.NotifyRejected != nil {
-		rejected = *req.NotifyRejected
-	}
-	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, req.Enabled, req.NotifyOpened, req.NotifyClosed, rejected); err != nil {
+	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, req.Enabled); err != nil {
 		c.JSON(400, gin.H{"error": "Cannot save Telegram settings"})
 		return
 	}
@@ -212,9 +205,6 @@ func (s *Server) deliverTelegram(ctx context.Context, user, id string) {
 		current, err := s.store.TelegramConfig(user)
 		if err != nil || !current.Enabled {
 			break
-		}
-		if strings.HasPrefix(event.ExecID, "failure-") && !current.NotifyRejected {
-			continue
 		}
 		token, chat := current.Credentials()
 		sendCtx, stop := context.WithTimeout(ctx, 15*time.Second)
