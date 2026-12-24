@@ -294,3 +294,21 @@ If NOFX is useful to you, a star helps other traders find it.
 [AGPL-3.0](LICENSE)
 
 <sub>Automated trading involves substantial risk. AI-driven strategies are experimental and can lose money. Size positions appropriately, understand each venue, and never trade funds you cannot afford to lose. Full [disclaimer](DISCLAIMER.md).</sub>
+
+### Telegram notifications
+
+Open **Config → Connections → Telegram notifications**. Enter the bot token and
+chat ID used by AITrader, or configure `NOFX_TELEGRAM_BOT_TOKEN` and
+`NOFX_TELEGRAM_CHAT_ID` in the backend environment. The AITrader variable names
+`VITE_TELEGRAM_BOT_TOKEN` and `VITE_TELEGRAM_CHAT_ID` are also accepted.
+Environment-managed fields are read-only. Save settings, then use **Send test
+message** to verify delivery. Enable notifications when ready.
+
+Messages have a `[NOFX]` prefix. The backend polls Bybit Demo execution
+history for confirmed Autonomous AI Sniper fills, including stop and target
+closes. Each partial fill can produce an alert. Shared-account positions whose
+ownership cannot be established are skipped. The initial history lookup covers
+up to seven days, so older positions may lack an ownership record. Alerts
+continue when Autopilot is stopped while the backend remains online. Delivery
+failures are retried while notifications are enabled. Telegram receives trade
+symbols, direction, quantity, fill price and available realized P&L.

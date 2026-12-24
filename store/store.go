@@ -116,6 +116,9 @@ func NewFromDB(db *sql.DB) *Store {
 
 // initTables initializes all database tables using GORM AutoMigrate
 func (s *Store) initTables() error {
+	if err := s.gdb.AutoMigrate(&TelegramConfig{}, &TelegramFill{}, &TelegramEvent{}); err != nil {
+		return err
+	}
 	// Create system_config table (GORM handles this via raw SQL for simplicity)
 	if err := s.gdb.Exec(`
 		CREATE TABLE IF NOT EXISTS system_config (

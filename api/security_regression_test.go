@@ -178,11 +178,6 @@ func TestSecurityLoginThrottleRejectsSpoofedHeaders(t *testing.T) {
 
 func TestRemovedTelegramRoutes(t *testing.T) {
 	s := NewServer(nil, nil, nil, 0)
-	for _, route := range s.router.Routes() {
-		if strings.Contains(route.Path, "telegram") {
-			t.Fatalf("removed endpoint still registered: %s", route.Path)
-		}
-	}
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/telegram"}, {"POST", "/api/telegram"},
 		{"POST", "/api/telegram/model"}, {"DELETE", "/api/telegram/binding"},

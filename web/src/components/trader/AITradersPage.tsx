@@ -1,3 +1,4 @@
+import { TelegramNotifications } from './TelegramNotifications'
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import useSWR from 'swr'
@@ -851,6 +852,8 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   onCopyAddress={handleCopyAddress}
                 />
               )}
+
+              <TelegramNotifications />
 
               <section className="config-next">
                 <span className="config-eyebrow">WHAT’S NEXT?</span>

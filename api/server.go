@@ -22,6 +22,7 @@ import (
 
 // Server HTTP API server
 type Server struct {
+	telegramCancel            context.CancelFunc
 	planningOnce              sync.Once
 	planningMu                sync.RWMutex
 	planningClosing           bool
@@ -222,6 +223,7 @@ func (s *Server) setupRoutes() {
 		// Routes requiring authentication
 		protected := api.Group("/", s.authMiddleware())
 		s.registerPlanning(api, protected)
+		s.telegramRoutes(protected)
 		// UI-only secret export: do not register in the AI route/tool catalog.
 		protected.POST("/wallet/export", s.handleWalletExport)
 		{
@@ -754,6 +756,7 @@ func (s *Server) Start() error {
 		Addr:    addr,
 		Handler: s.router,
 	}
+	s.startTelegramMonitor()
 	return s.httpServer.ListenAndServe()
 }
 
@@ -772,6 +775,9 @@ func apiListenAddress(port int) (string, error) {
 
 // Shutdown Gracefully shutdown server
 func (s *Server) Shutdown() error {
+	if s.telegramCancel != nil {
+		s.telegramCancel()
+	}
 	s.planningMu.Lock()
 	s.planningClosing = true
 	planning := s.planning

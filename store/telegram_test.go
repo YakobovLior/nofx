@@ -1,0 +1,96 @@
+package store
+
+import (
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
+	"testing"
+	"time"
+)
+
+func telegramTestStore(t *testing.T) *Store {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(t.TempDir()+"/test.db"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.AutoMigrate(&TelegramConfig{}, &TelegramFill{}, &TelegramEvent{}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewFromGorm(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+func TestTelegramFillsOwnershipAndDeduplication(t *testing.T) {
+	t.Setenv("NOFX_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("VITE_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
+	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
+	s := telegramTestStore(t)
+	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := s.TelegramConfig("u")
+	now := time.Now().UnixMilli() + 100
+	fills := []TelegramFill{
+		{ExecID: "foreign", Symbol: "SOLUSDT", Side: "Buy", LinkID: "other", Qty: "2", ClosedQty: "0", Price: "10", TimeMS: now},
+		{ExecID: "a", Symbol: "ETHUSDT", Side: "Buy", LinkID: "sniper-tag", Qty: "1", ClosedQty: "0", Price: "100", TimeMS: now + 1},
+		{ExecID: "b", Symbol: "ETHUSDT", Side: "Sell", Qty: "1", ClosedQty: "1", Price: "110", ClosedPnL: "10", TimeMS: now + 2},
+		{ExecID: "c", Symbol: "SOLUSDT", Side: "Sell", Qty: "2", ClosedQty: "2", Price: "11", TimeMS: now + 3},
+	}
+	for i := 0; i < 2; i++ {
+		if err := s.ApplyTelegramFills("u", "tr", "sniper-", fills, now+4); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events, err := s.PendingTelegram("u", "tr")
+	if err != nil || len(events) != 2 {
+		t.Fatalf("events=%v err=%v", events, err)
+	}
+	if cfg.EnabledAt > now {
+		t.Fatal("bad activation time")
+	}
+	for _, e := range events {
+		if err = s.MarkTelegramSent(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = s.ApplyTelegramFills("u", "tr", "sniper-", fills, now+5); err != nil {
+		t.Fatal(err)
+	}
+	events, _ = s.PendingTelegram("u", "tr")
+	if len(events) != 0 {
+		t.Fatal("duplicate notifications")
+	}
+}
+func TestTelegramDisabledAndExternalMix(t *testing.T) {
+	t.Setenv("NOFX_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("VITE_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
+	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
+	s := telegramTestStore(t)
+	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UnixMilli() + 100
+	fills := []TelegramFill{
+		{ExecID: "a", Symbol: "X", Side: "Buy", LinkID: "sn-tag", Qty: "1", ClosedQty: "0", TimeMS: now},
+		{ExecID: "b", Symbol: "X", Side: "Buy", LinkID: "foreign", Qty: "1", ClosedQty: "0", TimeMS: now + 1},
+		{ExecID: "c", Symbol: "X", Side: "Sell", Qty: "2", ClosedQty: "2", TimeMS: now + 2},
+	}
+	if err := s.ApplyTelegramFills("u", "tr", "sn-", fills, now+3); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := s.PendingTelegram("u", "tr")
+	if len(e) != 1 {
+		t.Fatalf("expected only initial open, got %v", e)
+	}
+	if err := s.UpdateTelegram("u", "", "456", false, true, true); err != nil {
+		t.Fatal(err)
+	}
+	e, _ = s.PendingTelegram("u", "tr")
+	if len(e) != 0 {
+		t.Fatal("pending events retained after disabling")
+	}
+}
