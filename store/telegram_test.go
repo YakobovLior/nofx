@@ -120,7 +120,7 @@ func TestTelegramMessageDetails(t *testing.T) {
 	if err != nil || len(events) != 2 {
 		t.Fatal(events, err)
 	}
-	if events[0].Message != "ETHUSDT long OPENED\nMargin: 78.51 USDT\nTP - 1610 (+2.54%)\nSL - 1555 (-0.96%)\nReason: \"Momentum breakout\"\nModel: gemini-3.5-flash-lite" {
+	if events[0].Message != "ETHUSDT long OPENED\nMargin: 78.51 USDT\nTP: 1610 (+2.54%)\nSL: 1555 (-0.96%)\nReason: Momentum breakout\nModel: gemini-3.5-flash-lite" {
 		t.Fatal(events[0].Message)
 	}
 	if events[1].Message != "ETHUSDT long CLOSED\nMargin: 78.51 USDT\nReason: Reached TP (win)\nRealized P&L: 6.34 USDT" {
@@ -190,10 +190,10 @@ func TestTelegramProtection(t *testing.T) {
 		level, entry float64
 		side, want   string
 	}{
-		{"TP", 97.75, 100, "Sell", "TP - 97.75 (+2.25%)"},
-		{"SL", 101.5, 100, "Sell", "SL - 101.5 (-1.50%)"},
-		{"TP", 0, 100, "Buy", "TP - unavailable"},
-		{"SL", 98.5, 100, "Buy", "SL - 98.5 (-1.50%)"},
+		{"TP", 97.75, 100, "Sell", "TP: 97.75 (+2.25%)"},
+		{"SL", 101.5, 100, "Sell", "SL: 101.5 (-1.50%)"},
+		{"TP", 0, 100, "Buy", "TP: unavailable"},
+		{"SL", 98.5, 100, "Buy", "SL: 98.5 (-1.50%)"},
 	} {
 		if got := telegramProtection(tc.label, tc.level, tc.entry, tc.side); got != tc.want {
 			t.Fatalf("got %q, want %q", got, tc.want)

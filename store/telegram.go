@@ -258,7 +258,7 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 				if model == "" {
 					model = "Unknown"
 				}
-				msg += fmt.Sprintf("\nReason: %q\nModel: %s", reason, model)
+				msg += fmt.Sprintf("\nReason: %s\nModel: %s", reason, model)
 			} else {
 				reason := "Close reason unavailable"
 				switch strings.ToLower(f.CloseType) {
@@ -363,13 +363,13 @@ func (s *Store) EnabledTelegram() ([]TelegramConfig, error) {
 // Percentages describe the directional price move from the execution price.
 func telegramProtection(label string, level, entry float64, side string) string {
 	if level <= 0 || entry <= 0 || math.IsNaN(level) || math.IsInf(level, 0) || math.IsNaN(entry) || math.IsInf(entry, 0) || (side != "Buy" && side != "Sell") {
-		return label + " - unavailable"
+		return label + ": unavailable"
 	}
 	change := (level - entry) / entry * 100
 	if side == "Sell" {
 		change = -change
 	}
-	return fmt.Sprintf("%s - %s (%+.2f%%)", label, strconv.FormatFloat(level, 'f', -1, 64), change)
+	return fmt.Sprintf("%s: %s (%+.2f%%)", label, strconv.FormatFloat(level, 'f', -1, 64), change)
 }
 
 func shortTelegramReason(s string) string {
