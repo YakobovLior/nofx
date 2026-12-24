@@ -50,6 +50,7 @@ export function SettingsPage() {
 
   // AI Models state
   const [configuredModels, setConfiguredModels] = useState<AIModel[]>([])
+  const [usedModelIds, setUsedModelIds] = useState<Set<string> | null>(null)
   const [supportedModels, setSupportedModels] = useState<AIModel[]>([])
   const [showModelModal, setShowModelModal] = useState(false)
   const [editingModel, setEditingModel] = useState<string | null>(null)
@@ -70,7 +71,17 @@ export function SettingsPage() {
     ])
     setConfiguredModels(configs)
     setSupportedModels(supported)
+    // Keep disabled connections visible if usage cannot be verified.
+    try {
+      const traders = await api.getTraders()
+      setUsedModelIds(new Set(traders.map((trader) => trader.ai_model)))
+    } catch {
+      setUsedModelIds(null)
+    }
   }
+  const visibleModels = configuredModels.filter(
+    (model) => model.provider !== 'claw402' || model.enabled || !usedModelIds || usedModelIds.has(model.id)
+  )
 
   const refreshExchangeConfigs = async () => {
     const [refreshed, accountStateResponse] = await Promise.all([
@@ -423,8 +434,8 @@ export function SettingsPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-nofx-text-muted">
-                  {configuredModels.length} model
-                  {configuredModels.length !== 1 ? 's' : ''} configured
+                  {visibleModels.length} model
+                  {visibleModels.length !== 1 ? 's' : ''} configured
                 </p>
                 <button
                   onClick={() => {
@@ -438,13 +449,13 @@ export function SettingsPage() {
                 </button>
               </div>
 
-              {configuredModels.length === 0 ? (
+              {visibleModels.length === 0 ? (
                 <div className="text-center py-8 text-nofx-text-muted text-sm">
                   No AI models configured yet
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {configuredModels.map((model) => (
+                  {visibleModels.map((model) => (
                     <button
                       key={model.id}
                       onClick={() => {
