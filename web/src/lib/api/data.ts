@@ -473,7 +473,24 @@ export const dataApi = {
         : `${API_BASE}/positions`
     const result = await httpClient.request<Position[]>(url, { silent })
     if (!result.success) throw new Error('Failed to fetch positions')
-    return result.data!
+    return (result.data ?? []).map((raw) => {
+      // Exchanges can return native camelCase position fields.
+      const p = raw as Position & {
+        entryPrice?: number; markPrice?: number; positionAmt?: number
+        unrealizedPnL?: number; unRealizedProfit?: number; liquidationPrice?: number
+      }
+      const quantity = Math.abs(p.quantity ?? p.positionAmt ?? 0)
+      const entry = p.entry_price ?? p.entryPrice ?? 0
+      const leverage = p.leverage ?? 0
+      const pnl = p.unrealized_pnl ?? p.unrealizedPnL ?? p.unRealizedProfit ?? 0
+      const margin = p.margin_used ?? (leverage > 0 ? quantity * entry / leverage : 0)
+      return {
+        ...p, quantity, entry_price: entry, mark_price: p.mark_price ?? p.markPrice ?? 0,
+        unrealized_pnl: pnl, margin_used: margin,
+        unrealized_pnl_pct: p.unrealized_pnl_pct ?? (margin > 0 ? pnl / margin * 100 : 0),
+        liquidation_price: p.liquidation_price ?? p.liquidationPrice ?? 0,
+      }
+    })
   },
 
   async getDecisions(traderId?: string): Promise<DecisionRecord[]> {

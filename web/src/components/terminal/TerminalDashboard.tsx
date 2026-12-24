@@ -33,7 +33,6 @@ const CRYPTO_MAJORS = new Set([
 
 // fixed height for the three row-1 panels so the row stays balanced at any width
 const ROW1_H = 500
-import { FlowMarkets } from './FlowMarkets'
 import './terminal.css'
 
 interface TerminalDashboardProps {
@@ -718,18 +717,8 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* market net inflow (Vergex) · by-symbol history · edge profile — footer */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,0.9fr) minmax(0,0.9fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
-              <span className="tm-px" style={{ fontSize: 12 }}>Market net inflow</span>
-              <span className="tm-sc">Market net inflow · {flow?.data?.window || '1h'} · Vergex</span>
-              <span className="tm-sc" style={{ marginLeft: 'auto' }}>{flowItems.length} markets</span>
-            </div>
-            {paidDataEnabled || on
-              ? <FlowMarkets items={flowItems} window={flow?.data?.window} />
-              : <div className="tm-sc">Requires an enabled Claw402 connection.</div>}
-          </div>
+        {/* By-symbol history and edge profile */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
           <div style={{ ...sc, borderRight: cellBorder }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
               <span className="tm-px" style={{ fontSize: 11 }}>By symbol</span>
