@@ -151,3 +151,35 @@ func TestTelegramMessageDetails(t *testing.T) {
 		t.Fatal("missing stop-loss reason", events)
 	}
 }
+
+func TestTelegramFailurePreference(t *testing.T) {
+	t.Setenv("NOFX_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("VITE_TELEGRAM_BOT_TOKEN", "")
+	t.Setenv("NOFX_TELEGRAM_CHAT_ID", "")
+	t.Setenv("VITE_TELEGRAM_CHAT_ID", "")
+	s := telegramTestStore(t)
+	if err := s.UpdateTelegram("u", "123:abc", "456", true, true, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.QueueTelegramFailure("u", "tr", "ETHUSDT", "ORDER BLOCKED", "Insufficient available margin", "gemini-3.5-flash-lite"); err != nil {
+		t.Fatal(err)
+	}
+	events, _ := s.PendingTelegram("u", "tr")
+	if len(events) != 1 || !strings.Contains(events[0].Message, "Insufficient available margin") {
+		t.Fatal(events)
+	}
+	if err := s.UpdateTelegram("u", "", "456", true, true, true, false); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := s.TelegramConfig("u")
+	if cfg.NotifyRejected {
+		t.Fatal("preference not saved")
+	}
+	if err := s.QueueTelegramFailure("u", "tr", "ETHUSDT", "ORDER BLOCKED", "Insufficient available margin", "model"); err != nil {
+		t.Fatal(err)
+	}
+	events, _ = s.PendingTelegram("u", "tr")
+	if len(events) != 0 {
+		t.Fatal("disabled failure alerts queued")
+	}
+}

@@ -310,7 +310,10 @@ closes. Each partial fill can produce an alert. Shared-account positions whose
 ownership cannot be established are skipped. The initial history lookup covers
 up to seven days, so older positions may lack an ownership record. Alerts
 continue when Autopilot is stopped while the backend remains online. Delivery
-failures are retried while notifications are enabled. Telegram receives trade
+failures are retried while notifications are enabled. **Order failed or blocked**
+alerts cover rejected Sniper order attempts and local checks such as insufficient
+available margin. HOLD and WAIT decisions remain silent. For uncertain network
+failures, check Bybit Demo for the actual order status. Telegram receives trade
 symbols, direction, estimated initial margin, AI reason and model for opens, and
 close trigger and available realized P&L for closes. Margin is the filled entry
 notional divided by leverage, allocated to the filled or closed quantity. It

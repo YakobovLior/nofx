@@ -10,7 +10,7 @@ vi.mock('../../lib/api/helpers',()=>({
  httpClient:{get:mocks.get,put:mocks.put,post:mocks.post},
  CryptoService:{fetchCryptoConfig:mocks.crypto},
 }))
-const config={hasBotToken:true,chatId:'123',enabled:false,notifyOpened:true,notifyClosed:true,tokenFromEnv:true,chatFromEnv:true}
+const config={hasBotToken:true,chatId:'123',enabled:false,notifyOpened:true,notifyClosed:true,notifyRejected:true,tokenFromEnv:true,chatFromEnv:true}
 beforeEach(()=>{
  vi.clearAllMocks()
  mocks.get.mockResolvedValue({success:true,data:config})
@@ -35,4 +35,14 @@ it('sends a test only when explicitly clicked',async()=>{
  expect(mocks.post).not.toHaveBeenCalled()
  fireEvent.click(button)
  await waitFor(()=>expect(mocks.post).toHaveBeenCalledWith('/api/telegram-notifications/test',{}))
+})
+
+it('saves the order failure preference',async()=>{
+ render(<TelegramNotifications />)
+ const box=screen.getByLabelText('Order failed or blocked')
+ await waitFor(()=>expect(box).toBeEnabled())
+ expect(box).toBeChecked()
+ fireEvent.click(box)
+ fireEvent.click(screen.getByRole('button',{name:'Save settings'}))
+ await waitFor(()=>expect(mocks.put).toHaveBeenCalledWith('/api/telegram-notifications',expect.objectContaining({notifyRejected:false})))
 })

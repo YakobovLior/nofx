@@ -19,11 +19,12 @@ import (
 )
 
 type telegramRequest struct {
-	BotToken     string `json:"botToken"`
-	ChatID       string `json:"chatId"`
-	Enabled      bool   `json:"enabled"`
-	NotifyOpened bool   `json:"notifyOpened"`
-	NotifyClosed bool   `json:"notifyClosed"`
+	BotToken       string `json:"botToken"`
+	ChatID         string `json:"chatId"`
+	Enabled        bool   `json:"enabled"`
+	NotifyOpened   bool   `json:"notifyOpened"`
+	NotifyClosed   bool   `json:"notifyClosed"`
+	NotifyRejected *bool  `json:"notifyRejected"`
 }
 
 func (s *Server) telegramRoutes(r *gin.RouterGroup) {
@@ -39,7 +40,7 @@ func (s *Server) getTelegram(c *gin.Context) {
 	}
 	token, chat := cfg.Credentials()
 	et, ec := store.TelegramEnv()
-	c.JSON(200, gin.H{"hasBotToken": token != "", "chatId": chat, "enabled": cfg.Enabled, "notifyOpened": cfg.NotifyOpened, "notifyClosed": cfg.NotifyClosed, "tokenFromEnv": et != "", "chatFromEnv": ec != ""})
+	c.JSON(200, gin.H{"hasBotToken": token != "", "chatId": chat, "enabled": cfg.Enabled, "notifyOpened": cfg.NotifyOpened, "notifyClosed": cfg.NotifyClosed, "notifyRejected": cfg.NotifyRejected, "tokenFromEnv": et != "", "chatFromEnv": ec != ""})
 }
 func (s *Server) putTelegram(c *gin.Context) {
 	var req telegramRequest
@@ -77,7 +78,11 @@ func (s *Server) putTelegram(c *gin.Context) {
 		c.JSON(400, gin.H{"error": "Enter a valid bot token and chat ID"})
 		return
 	}
-	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, req.Enabled, req.NotifyOpened, req.NotifyClosed); err != nil {
+	rejected := current.NotifyRejected
+	if req.NotifyRejected != nil {
+		rejected = *req.NotifyRejected
+	}
+	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, req.Enabled, req.NotifyOpened, req.NotifyClosed, rejected); err != nil {
 		c.JSON(400, gin.H{"error": "Cannot save Telegram settings"})
 		return
 	}
@@ -131,6 +136,7 @@ configLoop:
 			return
 		}
 		id := store.SniperID(cfg.UserID)
+		s.deliverTelegram(ctx, cfg.UserID, id)
 		bot, err := s.store.Trader().GetByID(id)
 		if err != nil || bot.UserID != cfg.UserID {
 			continue
@@ -193,27 +199,34 @@ configLoop:
 			logger.Warnf("Telegram execution storage failed")
 			continue
 		}
-		events, err := s.store.PendingTelegram(cfg.UserID, id)
-		if err != nil {
+		s.deliverTelegram(ctx, cfg.UserID, id)
+	}
+}
+
+func (s *Server) deliverTelegram(ctx context.Context, user, id string) {
+	events, err := s.store.PendingTelegram(user, id)
+	if err != nil {
+		return
+	}
+	for _, event := range events {
+		current, err := s.store.TelegramConfig(user)
+		if err != nil || !current.Enabled {
+			break
+		}
+		if strings.HasPrefix(event.ExecID, "failure-") && !current.NotifyRejected {
 			continue
 		}
-		for _, event := range events {
-			current, err := s.store.TelegramConfig(cfg.UserID)
-			if err != nil || !current.Enabled {
-				break
-			}
-			token, chat := current.Credentials()
-			sendCtx, stop := context.WithTimeout(ctx, 15*time.Second)
-			err = telegram.Send(sendCtx, token, chat, event.Message)
-			stop()
-			if err != nil {
-				logger.Warnf("Telegram delivery failed; will retry")
-				break
-			}
-			if err = s.store.MarkTelegramSent(event); err != nil {
-				logger.Warnf("Telegram delivery acknowledgement failed")
-				break
-			}
+		token, chat := current.Credentials()
+		sendCtx, stop := context.WithTimeout(ctx, 15*time.Second)
+		err = telegram.Send(sendCtx, token, chat, event.Message)
+		stop()
+		if err != nil {
+			logger.Warnf("Telegram delivery failed; will retry")
+			break
+		}
+		if err = s.store.MarkTelegramSent(event); err != nil {
+			logger.Warnf("Telegram delivery acknowledgement failed")
+			break
 		}
 	}
 }

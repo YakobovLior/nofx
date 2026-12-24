@@ -8,12 +8,13 @@ type Settings = {
   enabled: boolean
   notifyOpened: boolean
   notifyClosed: boolean
+  notifyRejected: boolean
   tokenFromEnv: boolean
   chatFromEnv: boolean
 }
 const initial: Settings = {
   hasBotToken: false, chatId: '', enabled: false, notifyOpened: true,
-  notifyClosed: true, tokenFromEnv: false, chatFromEnv: false,
+  notifyClosed: true, notifyRejected: true, tokenFromEnv: false, chatFromEnv: false,
 }
 
 export function TelegramNotifications() {
@@ -36,7 +37,7 @@ export function TelegramNotifications() {
     setBusy(true); setNotice('')
     try {
       const payload = { botToken: token, chatId: settings.chatId, enabled: settings.enabled,
-        notifyOpened: settings.notifyOpened, notifyClosed: settings.notifyClosed }
+        notifyOpened: settings.notifyOpened, notifyClosed: settings.notifyClosed, notifyRejected: settings.notifyRejected }
       const config = await CryptoService.fetchCryptoConfig()
       let body: unknown = payload
       if (config.transport_encryption) {
@@ -82,6 +83,8 @@ export function TelegramNotifications() {
         onChange={e => setSettings({...settings, notifyOpened: e.target.checked})} /> Position opened</label>
       <label><input type="checkbox" checked={settings.notifyClosed} disabled={!loaded || busy}
         onChange={e => setSettings({...settings, notifyClosed: e.target.checked})} /> Position closed</label>
+      <label><input type="checkbox" checked={settings.notifyRejected ?? true} disabled={!loaded || busy}
+        onChange={e => setSettings({...settings, notifyRejected: e.target.checked})} /> Order failed or blocked</label>
       <div className="telegram-actions">
         <button className="config-primary" disabled={!loaded || busy} onClick={() => void save()}>Save settings</button>
         <button disabled={!loaded || busy || !settings.hasBotToken || !settings.chatId} onClick={() => void test()}>Send test message</button>

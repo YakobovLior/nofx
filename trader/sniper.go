@@ -250,6 +250,15 @@ func (at *AutoTrader) runSniper() (err error) {
 				return b.SubmitSniper(at.id, v.Contract, o, v.Position, func() bool { return at.sniperActive(s.Config) })
 			}()
 			if e != nil {
+				if reason := sniperFailureReason(e); reason != "" {
+					model := at.config.CustomModelName
+					if model == "" {
+						model = provider.DefaultGeminiModel
+					}
+					if err := at.store.QueueTelegramFailure(at.userID, at.id, o.Symbol, "ORDER FAILED", reason, model); err != nil {
+						at.logWarnf("Could not queue Telegram failure alert")
+					}
+				}
 				act.Success = false
 				act.Error = e.Error()
 				rec.Decisions = append(rec.Decisions, act)
@@ -267,4 +276,30 @@ func (at *AutoTrader) runSniper() (err error) {
 		rec.Decisions = append(rec.Decisions, act)
 	}
 	return nil
+}
+
+// Never include raw transport errors or credentials in Telegram messages.
+func sniperFailureReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	e := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(e, "permission withdrawn"):
+		return ""
+	case strings.Contains(e, "code 110007"), strings.Contains(e, "code 110012"), strings.Contains(e, "code 110004"), strings.Contains(e, "ab not enough"), strings.Contains(e, "insufficient") && (strings.Contains(e, "margin") || strings.Contains(e, "balance")), strings.Contains(e, "required margin exceeds available"):
+		return "Insufficient available margin"
+	case strings.Contains(e, "bybit rejected order"), strings.Contains(e, "order placement failed:"):
+		return "Bybit rejected the order"
+	case strings.Contains(e, "quantity outside contract limits"):
+		return "Quantity outside Bybit contract limits"
+	case strings.Contains(e, "invalid protection levels"):
+		return "Invalid stop-loss or take-profit levels"
+	case strings.Contains(e, "position changed"), strings.Contains(e, "symbol no longer flat"):
+		return "Position changed or ownership could not be verified"
+	case strings.Contains(e, "failed to set leverage"):
+		return "Could not set requested leverage"
+	default:
+		return "Order attempt failed; check NOFX logs and Bybit Demo for status"
+	}
 }

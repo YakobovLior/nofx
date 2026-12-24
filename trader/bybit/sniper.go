@@ -234,6 +234,9 @@ func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior E
 	if err != nil {
 		return "", err
 	}
+	if r != nil && r.RetCode != 0 {
+		return "", fmt.Errorf("Bybit rejected order (code %d): %s", r.RetCode, r.RetMsg)
+	}
 	t.clearCache()
 	order, err := t.parseOrderResult(r)
 	if err != nil {

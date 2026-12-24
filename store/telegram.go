@@ -10,20 +10,22 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"nofx/crypto"
 )
 
 type TelegramConfig struct {
-	UserID       string                 `gorm:"primaryKey"`
-	BotToken     crypto.EncryptedString `gorm:"column:bot_token"`
-	ChatID       string
-	Enabled      bool
-	NotifyOpened bool
-	NotifyClosed bool
-	EnabledAt    int64
-	CursorMS     int64
+	UserID         string                 `gorm:"primaryKey"`
+	BotToken       crypto.EncryptedString `gorm:"column:bot_token"`
+	ChatID         string
+	Enabled        bool
+	NotifyOpened   bool
+	NotifyClosed   bool
+	NotifyRejected bool `gorm:"default:true"`
+	EnabledAt      int64
+	CursorMS       int64
 }
 type TelegramFill struct {
 	UserID                                                 string `gorm:"primaryKey"`
@@ -56,7 +58,7 @@ type TelegramEvent struct {
 }
 
 func (s *Store) TelegramConfig(user string) (TelegramConfig, error) {
-	c := TelegramConfig{UserID: user, NotifyOpened: true, NotifyClosed: true}
+	c := TelegramConfig{UserID: user, NotifyOpened: true, NotifyClosed: true, NotifyRejected: true}
 	var saved TelegramConfig
 	e := s.gdb.Where("user_id = ?", user).First(&saved).Error
 	if e == nil {
@@ -301,7 +303,7 @@ func (s *Store) PendingTelegram(user, trader string) ([]TelegramEvent, error) {
 func (s *Store) MarkTelegramSent(e TelegramEvent) error {
 	return s.gdb.Model(&TelegramEvent{}).Where("user_id = ? AND trader_id = ? AND exec_id = ?", e.UserID, e.TraderID, e.ExecID).Update("sent", true).Error
 }
-func (s *Store) UpdateTelegram(user, token, chat string, enabled, opened, closed bool) error {
+func (s *Store) UpdateTelegram(user, token, chat string, enabled, opened, closed bool, rejected ...bool) error {
 	c, err := s.TelegramConfig(user)
 	if err != nil {
 		return err
@@ -326,9 +328,21 @@ func (s *Store) UpdateTelegram(user, token, chat string, enabled, opened, closed
 	c.Enabled = enabled
 	c.NotifyOpened = opened
 	c.NotifyClosed = closed
+	if len(rejected) > 0 {
+		c.NotifyRejected = rejected[0]
+	}
 	return s.gdb.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&c).Error; err != nil {
 			return err
+		}
+		// GORM applies default:true on inserts; preserve an explicit false.
+		if err := tx.Model(&TelegramConfig{}).Where("user_id = ?", user).Update("notify_rejected", c.NotifyRejected).Error; err != nil {
+			return err
+		}
+		if !c.NotifyRejected {
+			if err := tx.Where("user_id = ? AND sent = ? AND exec_id LIKE ?", user, false, "failure-%").Delete(&TelegramEvent{}).Error; err != nil {
+				return err
+			}
 		}
 		if !enabled {
 			return tx.Where("user_id = ? AND sent = ?", user, false).Delete(&TelegramEvent{}).Error
@@ -354,4 +368,19 @@ func shortTelegramReason(s string) string {
 		s = string(r[:237]) + "..."
 	}
 	return s
+}
+
+// Queue a failure alert independently of execution history. No HOLD decisions
+// reach this path. The monitor delivers it through the existing outbox.
+func (s *Store) QueueTelegramFailure(user, trader, symbol, action, reason, model string) error {
+	cfg, err := s.TelegramConfig(user)
+	if err != nil {
+		return err
+	}
+	if !cfg.Enabled || !cfg.NotifyRejected {
+		return nil
+	}
+	msg := fmt.Sprintf("%s %s\nReason: %s\nModel: %s", symbol, strings.ToUpper(action), reason, model)
+	e := TelegramEvent{UserID: user, TraderID: trader, ExecID: "failure-" + uuid.NewString(), Message: msg}
+	return s.gdb.Create(&e).Error
 }
