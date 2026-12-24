@@ -17,7 +17,7 @@ import (
 var intervals = map[string]string{"1m": "1", "3m": "3", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240", "6h": "360", "12h": "720", "1d": "D"}
 
 const selectFrames = "You are Autonomous AI Sniper on Bybit Demo. Choose 1-4 distinct timeframes independently for each supplied symbol based on its ticker and position. Available: 1m 3m 5m 15m 30m 1h 2h 4h 6h 12h 1d. Return ONLY a JSON object mapping each exact symbol to its array of timeframes."
-const chooseTrade = "Bybit Demo one-way USDT perpetuals. Decide when to enter and exit, leverage (integer 1 to each MaxLeverage), stop and target. Choose leverage with enough margin for the risk budget when feasible, while considering liquidation before the stop. NOFX sizes each entry using up to 10% of wallet balance as planned loss at the stop, subject to available margin and contract limits. Candles oldest first: timestamp ms, open, high, low, close, volume. Consider spread, fees, funding and liquidation. Never add to positions. Use open_long/open_short only when flat, close_long for Buy, close_short for Sell, hold or wait otherwise. Exits close the entire position. Entries are market orders with mandatory attached stop and target prices. You may wait on all symbols. Return ONLY a JSON array with one object per symbol using exactly these fields: Symbol, Action, Leverage, Stop, Target, Reason (a brief rationale). Use numeric zeros for non-entry parameters."
+const chooseTrade = "Bybit Demo one-way USDT perpetuals. Decide when to enter and exit, leverage (integer 1 to each MaxLeverage), stop and target. Choose leverage with enough margin for the risk budget when feasible, while considering liquidation before the stop. NOFX sizes each entry using the configured riskPercent of wallet balance as planned loss at the stop, subject to available margin and contract limits. Candles oldest first: timestamp ms, open, high, low, close, volume. Consider spread, fees, funding and liquidation. Never add to positions. Use open_long/open_short only when flat, close_long for Buy, close_short for Sell, hold or wait otherwise. Exits close the entire position. Entries are market orders with mandatory attached stop and target prices. You may wait on all symbols. Return ONLY a JSON array with one object per symbol using exactly these fields: Symbol, Action, Leverage, Stop, Target, Reason (a brief rationale). Use numeric zeros for non-entry parameters."
 
 type sniperView struct {
 	Contract bybit.Contract
@@ -159,6 +159,10 @@ func (at *AutoTrader) runSniper() (err error) {
 	if equity <= 0 {
 		return fmt.Errorf("no demo equity")
 	}
+	sniperConfig, err := at.store.Trader().GetByID(at.id)
+	if err != nil || sniperConfig.UserID != at.userID || !store.ValidSniperRiskPercent(sniperConfig.SniperRiskPercent) {
+		return fmt.Errorf("invalid Sniper risk setting")
+	}
 	rec.AccountState = store.AccountSnapshot{TotalBalance: equity, AvailableBalance: avail}
 	views := map[string]*sniperView{}
 	for _, sym := range symbols {
@@ -188,7 +192,7 @@ func (at *AutoTrader) runSniper() (err error) {
 		if !at.sniperActive(s.Config) {
 			return fmt.Errorf("stopped or watchlist changed")
 		}
-		data, e := json.Marshal(map[string]any{"equity": equity, "wallet_balance": bal["walletRiskBalance"], "available": avail, "markets": views})
+		data, e := json.Marshal(map[string]any{"equity": equity, "wallet_balance": bal["walletRiskBalance"], "riskPercent": sniperConfig.SniperRiskPercent, "available": avail, "markets": views})
 		if e != nil {
 			return e
 		}
@@ -247,7 +251,11 @@ func (at *AutoTrader) runSniper() (err error) {
 			oid, e := func() (string, error) {
 				store.SniperGate.Lock()
 				defer store.SniperGate.Unlock()
-				return b.SubmitSniper(at.id, v.Contract, &o, v.Position, func() bool { return at.sniperActive(s.Config) })
+				cfg, err := at.store.Trader().GetByID(at.id)
+				if err != nil || cfg.UserID != at.userID || !store.ValidSniperRiskPercent(cfg.SniperRiskPercent) {
+					return "", fmt.Errorf("invalid Sniper risk setting")
+				}
+				return b.SubmitSniper(at.id, v.Contract, &o, v.Position, cfg.SniperRiskPercent, func() bool { return at.sniperActive(s.Config) })
 			}()
 			if e != nil {
 				if reason := sniperFailureReason(e); reason != "" {

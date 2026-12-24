@@ -11,6 +11,7 @@ type State = {
   running: boolean
   created: boolean
   interval: number
+  riskPercent: number
   model?: string
   last?: {
     timestamp: string
@@ -20,7 +21,7 @@ type State = {
   }
 }
 
-async function settings(payload?: {symbols:string[]; previous:string[]; interval:number; previousInterval:number}) {
+async function settings(payload?: {symbols:string[]; previous:string[]; interval:number; previousInterval:number; riskPercent:number; previousRiskPercent:number}) {
   return handleJSONResponse<State>(await fetch('/api/sniper', {
     method: payload ? 'PUT' : 'GET',
     headers: getAuthHeaders(),
@@ -44,12 +45,13 @@ function Watchlist(){
   const [draft,setDraft]=useState<string[]>([])
   const [input,setInput]=useState('')
   const [interval, setIntervalDraft] = useState('10')
+  const [risk, setRiskDraft] = useState('10')
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
   useEffect(()=>{
     let live=true
-    settings().then(data=>{if(live){setState(data);setDraft(data.symbols);setIntervalDraft(String(data.interval))}})
+    settings().then(data=>{if(live){setState(data);setDraft(data.symbols);setIntervalDraft(String(data.interval));setRiskDraft(String(data.riskPercent))}})
       .catch(e=>{if(live)setError(e.message)})
     return ()=>{live=false}
   },[])
@@ -70,19 +72,21 @@ function Watchlist(){
     if(!state)return
     setBusy(true);setError('');setNotice('')
     try{
-      const next=await settings({symbols:draft,previous:state.symbols,interval:Number(interval),previousInterval:state.interval})
-      setState(next);setDraft(next.symbols);setIntervalDraft(String(next.interval))
+      const next=await settings({symbols:draft,previous:state.symbols,interval:Number(interval),previousInterval:state.interval,riskPercent:Number(risk),previousRiskPercent:state.riskPercent})
+      setState(next);setDraft(next.symbols);setIntervalDraft(String(next.interval));setRiskDraft(String(next.riskPercent))
       setNotice(next.running?'Saved. Updated for the next cycle.':'Saved. Sniper is stopped. Start it in Config → Autopilot when ready.')
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   const watchlistDirty=state?.symbols.join()!==draft.join()
   const intervalDirty=!!state && interval!==String(state.interval)
-  const dirty=watchlistDirty||intervalDirty
+  const riskDirty=!!state && risk!==String(state.riskPercent)
+  const dirty=watchlistDirty||intervalDirty||riskDirty
+  const validRisk=risk.trim()!=='' && Number.isFinite(Number(risk)) && Number(risk)>=0.1 && Number(risk)<=100
   const validInterval=/^\d+$/.test(interval)&&Number(interval)>=1&&Number(interval)<=1440
   return <main className="sn-wrap">
     <div className="sn-kicker"><Crosshair size={16}/> BYBIT DEMO · USDT PERPETUALS</div>
     <h1>Autonomous AI Sniper</h1>
-    <p>You choose the markets. Gemini chooses the timeframes, size, leverage, entries and exits.</p>
+    <p>You choose the markets and risk budget. Gemini chooses the timeframes, leverage, entries, stop loss and take profit. NOFX calculates position size.</p>
     <div className="sn-grid">
       <section>
         <div className="sn-line"><h2>Allowed coins</h2><span>{draft.length} / 10</span></div>
@@ -96,8 +100,8 @@ function Watchlist(){
         </div>
         <p>Saving validates contracts with Bybit. Removing a coin stops Sniper managing it. Existing positions and protective orders remain on the exchange.</p>
         <div className="sn-line">
-          <button className="sn-primary" onClick={save} disabled={!state||busy||!validInterval||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save settings':'Create stopped Sniper'}</button>
-          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('');setIntervalDraft(String(state.interval))}} disabled={busy}>Undo edits</button>}
+          <button className="sn-primary" onClick={save} disabled={!state||busy||!validInterval||!validRisk||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save settings':'Create stopped Sniper'}</button>
+          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('');setIntervalDraft(String(state.interval));setRiskDraft(String(state.riskPercent))}} disabled={busy}>Undo edits</button>}
         </div>
         {error&&<p role="alert">{error}</p>}
         {notice&&<p role="status">{notice}</p>}
@@ -114,7 +118,12 @@ function Watchlist(){
           </div>
           <div className="sn-line"><dt>Candle intervals</dt><dd>1m – 1d · up to 4</dd></div>
           <div className="sn-line"><dt>Leverage</dt><dd>1–20×</dd></div>
-          <div className="sn-line"><dt>Risk per trade</dt><dd>Gemini decides</dd></div>
+          <div className="sn-line">
+            <dt><label htmlFor="sniper-risk">Risk per position</label></dt>
+            <dd><input id="sniper-risk" type="number" min={0.1} max={100} step="any" value={risk}
+              disabled={!state || busy} aria-invalid={!validRisk}
+              onChange={e=>{setRiskDraft(e.target.value);setNotice('');setError('')}}/> %</dd>
+          </div>
         </dl>
         {!validInterval && <p role="alert">Enter a whole number between 1 and 1440 minutes.</p>}
         <p>Stops can slip. Avoid running another bot on the same coins. Gemini calls can incur fees.</p>

@@ -28,14 +28,30 @@ func TestSniperRiskNotional(t *testing.T) {
 		{"invalid balance", math.NaN(), 600, 98.5, 20, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := c.riskNotional(SniperOrder{Action: "open_long", Stop: tc.stop, Leverage: tc.leverage}, 100, tc.wallet, tc.available)
+			got, err := c.riskNotional(SniperOrder{Action: "open_long", Stop: tc.stop, Leverage: tc.leverage}, 100, tc.wallet, tc.available, 10)
 			if (err != nil) != tc.fail || math.Abs(got-tc.want) > 0.00001 {
 				t.Fatalf("got %v, %v; want %v, fail=%v", got, err, tc.want, tc.fail)
 			}
 		})
 	}
-	got, err := c.riskNotional(SniperOrder{Action: "open_short", Stop: 101.5, Leverage: 20}, 100, 600, 600)
+	got, err := c.riskNotional(SniperOrder{Action: "open_short", Stop: 101.5, Leverage: 20}, 100, 600, 600, 10)
 	if err != nil || math.Abs(got-4000) > 0.00001 {
 		t.Fatalf("short: %v, %v", got, err)
+	}
+}
+
+func TestSniperCustomRiskPercent(t *testing.T) {
+	d := decimal.RequireFromString
+	c := Contract{Symbol: "TESTUSDT", MaxLeverage: 20, Tick: d("0.01"), Step: d("0.001"), MinQty: d("0.001"), MinValue: d("5"), MaxQty: d("100000")}
+	for _, tc := range []struct{ percent, want float64 }{{5, 2000}, {10, 4000}, {2.5, 1000}} {
+		got, err := c.riskNotional(SniperOrder{Action: "open_long", Stop: 98.5, Leverage: 20}, 100, 600, 600, tc.percent)
+		if err != nil || math.Abs(got-tc.want) > 0.00001 {
+			t.Fatalf("risk %v: got %v, %v", tc.percent, got, err)
+		}
+	}
+	for _, p := range []float64{0, -1, 101, math.NaN()} {
+		if _, err := c.riskNotional(SniperOrder{Action: "open_long", Stop: 98.5, Leverage: 20}, 100, 600, 600, p); err == nil {
+			t.Fatalf("accepted invalid risk %v", p)
+		}
 	}
 }

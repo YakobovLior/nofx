@@ -60,6 +60,10 @@ func TestSniperCycle(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if err := st.Trader().Create(&store.Trader{ID: id, UserID: user, StrategyID: id, Name: store.SniperName, SniperRiskPercent: 10}); err != nil {
+				t.Fatal(err)
+			}
+
 			var intervals []string
 			var submitted map[string]any
 			transport := sniperTestTransport(func(r *http.Request) (*http.Response, error) {

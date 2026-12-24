@@ -2,6 +2,7 @@ package store
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"sync"
@@ -12,9 +13,14 @@ import (
 func SniperID(user string) string { return "sniper-" + user }
 
 const (
-	SniperName            = "Autonomous AI Sniper"
-	SniperDefaultInterval = 10
+	SniperName               = "Autonomous AI Sniper"
+	SniperDefaultInterval    = 10
+	SniperDefaultRiskPercent = 10
 )
+
+func ValidSniperRiskPercent(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0.1 && v <= 100
+}
 
 func ValidSniperInterval(minutes int) bool {
 	return minutes >= 1 && minutes <= 1440

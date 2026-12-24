@@ -14,16 +14,17 @@ import (
 )
 
 type sniperState struct {
-	Symbols  []string              `json:"symbols"`
-	Created  bool                  `json:"created"`
-	Running  bool                  `json:"running"`
-	Model    string                `json:"model,omitempty"`
-	Interval int                   `json:"interval"`
-	Last     *store.DecisionRecord `json:"last,omitempty"`
+	Symbols     []string              `json:"symbols"`
+	Created     bool                  `json:"created"`
+	Running     bool                  `json:"running"`
+	Model       string                `json:"model,omitempty"`
+	Interval    int                   `json:"interval"`
+	RiskPercent float64               `json:"riskPercent"`
+	Last        *store.DecisionRecord `json:"last,omitempty"`
 }
 
 func (s *Server) sniperState(user string) (sniperState, error) {
-	state := sniperState{Symbols: []string{}, Interval: store.SniperDefaultInterval}
+	state := sniperState{Symbols: []string{}, Interval: store.SniperDefaultInterval, RiskPercent: store.SniperDefaultRiskPercent}
 	id := store.SniperID(user)
 	strategy, e := s.store.Strategy().Get(user, id)
 	if errors.Is(e, gorm.ErrRecordNotFound) {
@@ -50,6 +51,7 @@ func (s *Server) sniperState(user string) (sniperState, error) {
 	state.Created = true
 	state.Running = tr.IsRunning
 	state.Interval = tr.ScanIntervalMinutes
+	state.RiskPercent = tr.SniperRiskPercent
 	model, err := s.store.AIModel().Get(user, tr.AIModelID)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return state, err
@@ -86,10 +88,12 @@ func (s *Server) handleSniper(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Symbols          []string `json:"symbols"`
-		Previous         []string `json:"previous"`
-		Interval         *int     `json:"interval"`
-		PreviousInterval *int     `json:"previousInterval"`
+		Symbols             []string `json:"symbols"`
+		Previous            []string `json:"previous"`
+		Interval            *int     `json:"interval"`
+		PreviousInterval    *int     `json:"previousInterval"`
+		RiskPercent         *float64 `json:"riskPercent"`
+		PreviousRiskPercent *float64 `json:"previousRiskPercent"`
 	}
 	if c.ShouldBindJSON(&req) != nil || req.Symbols == nil || req.Previous == nil {
 		c.JSON(400, gin.H{"error": "Expected a watchlist and previous symbols"})
@@ -97,6 +101,10 @@ func (s *Server) handleSniper(c *gin.Context) {
 	}
 	if req.Interval != nil && (!store.ValidSniperInterval(*req.Interval) || req.PreviousInterval == nil) {
 		c.JSON(400, gin.H{"error": "Decision interval must be a whole number between 1 and 1440 minutes"})
+		return
+	}
+	if req.RiskPercent != nil && (!store.ValidSniperRiskPercent(*req.RiskPercent) || req.PreviousRiskPercent == nil) {
+		c.JSON(400, gin.H{"error": "Risk per position must be between 0.1 and 100 percent"})
 		return
 	}
 	symbols, err := store.SniperSymbols(req.Symbols)
@@ -138,7 +146,19 @@ func (s *Server) handleSniper(c *gin.Context) {
 		}
 		interval = *req.Interval
 	}
-	if err = s.saveSniper(user, symbols, interval); err != nil {
+	risk := latest.RiskPercent
+	if req.RiskPercent != nil {
+		if latest.RiskPercent != *req.PreviousRiskPercent {
+			c.JSON(409, gin.H{"error": "Risk setting changed. Reload before saving."})
+			return
+		}
+		risk = *req.RiskPercent
+	}
+	if !store.ValidSniperRiskPercent(risk) {
+		c.JSON(400, gin.H{"error": "Invalid risk setting"})
+		return
+	}
+	if err = s.saveSniper(user, symbols, interval, risk); err != nil {
 		c.JSON(409, gin.H{"error": err.Error()})
 		return
 	}
@@ -151,7 +171,7 @@ func (s *Server) handleSniper(c *gin.Context) {
 	c.JSON(200, next)
 }
 
-func (s *Server) saveSniper(user string, symbols []string, interval int) error {
+func (s *Server) saveSniper(user string, symbols []string, interval int, risk float64) error {
 	id := store.SniperID(user)
 	cfg := store.GetDefaultStrategyConfig("en")
 	cfg.CoinSource = store.CoinSourceConfig{SourceType: "static", StaticCoins: symbols}
@@ -179,7 +199,7 @@ func (s *Server) saveSniper(user string, symbols []string, interval int) error {
 		}
 		if n > 0 {
 			return tx.Model(&store.Trader{}).Where("user_id=? AND id=?", user, id).
-				Update("scan_interval_minutes", interval).Error
+				Updates(map[string]any{"scan_interval_minutes": interval, "sniper_risk_percent": risk}).Error
 		}
 		var models, accounts []string
 		if err = tx.Model(&store.AIModel{}).Where("user_id=? AND enabled=? AND provider=? AND api_key<>'' AND COALESCE(custom_api_url,'')=''", user, true, "gemini").Pluck("id", &models).Error; err != nil {
@@ -191,7 +211,7 @@ func (s *Server) saveSniper(user string, symbols []string, interval int) error {
 		if len(models) != 1 || len(accounts) != 1 {
 			return errConnections
 		}
-		bot := store.Trader{ID: id, StrategyID: id, UserID: user, Name: store.SniperName, AIModelID: models[0], ExchangeID: accounts[0], ScanIntervalMinutes: interval, BTCETHLeverage: 20, AltcoinLeverage: 20}
+		bot := store.Trader{ID: id, StrategyID: id, UserID: user, Name: store.SniperName, AIModelID: models[0], ExchangeID: accounts[0], ScanIntervalMinutes: interval, SniperRiskPercent: risk, BTCETHLeverage: 20, AltcoinLeverage: 20}
 		if err = tx.Create(&bot).Error; err != nil {
 			return err
 		}

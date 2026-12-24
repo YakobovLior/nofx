@@ -323,7 +323,9 @@ missing historical context are shown as unavailable.
 
 ### Sniper position sizing on Bybit Demo
 
-For each new entry, NOFX calculates quantity using 10% of the latest Bybit
+Set **AI Sniper → Autopilot → Risk per position** and save to change the
+percentage for new entries. The default is 10%. For each new entry, NOFX
+calculates quantity using the configured percentage of the latest Bybit
 wallet balance divided by the absolute difference between the current price
 and the tick-rounded stop price. Notional is quantity times price. Gemini
 selects the stop, target and leverage. Quantity is rounded down to the contract
