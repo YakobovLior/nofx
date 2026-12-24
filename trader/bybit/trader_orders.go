@@ -556,6 +556,7 @@ func (t *BybitTrader) GetOpenOrders(symbol string) ([]types.OpenOrder, error) {
 				stopOrderType, _ := order["stopOrderType"].(string)
 				triggerPrice, _ := order["triggerPrice"].(string)
 				qty, _ := order["qty"].(string)
+				reduceOnly, _ := order["reduceOnly"].(bool)
 
 				price, _ := strconv.ParseFloat(triggerPrice, 64)
 				quantity, _ := strconv.ParseFloat(qty, 64)
@@ -574,6 +575,7 @@ func (t *BybitTrader) GetOpenOrders(symbol string) ([]types.OpenOrder, error) {
 					Type:         displayType,
 					Price:        0,
 					StopPrice:    price,
+					ReduceOnly:   reduceOnly,
 					Quantity:     quantity,
 					Status:       "NEW",
 				})

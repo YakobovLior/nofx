@@ -54,10 +54,10 @@ export function TelegramNotifications() {
   function showSettings() {
     setChatId(settings.chatId); setToken(''); setNotice(''); setOpen(true)
   }
-  async function save(enabled = settings.enabled) {
+  async function save() {
     setBusy(true); setNotice('')
     try {
-      const payload = { botToken: token, chatId, enabled }
+      const payload = { botToken: token, chatId: chatId.trim(), enabled: Boolean(chatId.trim()) }
       const config = await CryptoService.fetchCryptoConfig()
       let body: unknown = payload
       if (config.transport_encryption) {
@@ -98,16 +98,13 @@ export function TelegramNotifications() {
       </article>
       {!open && notice && <p role="status">{notice}</p>}
     </div>
+    <footer>Uses the same Telegram channel and bot as AITrader.</footer>
     {open && createPortal(<div className="telegram-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !busy) setOpen(false) }}>
       <div ref={dialog} className="telegram-modal" role="dialog" aria-modal="true" aria-labelledby="telegram-modal-title">
         <div className="telegram-modal-heading"><h2 id="telegram-modal-title">Telegram connection</h2>
           <button ref={closeButton} type="button" aria-label="Close Telegram settings" disabled={busy} onClick={() => setOpen(false)}><X size={19} /></button>
         </div>
         <div className="telegram-settings">
-          <button type="button" className={'config-status telegram-toggle ' + (settings.enabled ? 'positive' : 'negative')}
-            aria-label="Toggle Telegram notifications" aria-pressed={settings.enabled} disabled={busy} onClick={() => void save(!settings.enabled)}>
-            {settings.enabled ? 'Enabled' : 'Disabled'}
-          </button>
           <label>Bot token
             <input type="password" autoComplete="new-password" value={token} disabled={busy || settings.tokenFromEnv}
               placeholder={settings.tokenFromEnv ? 'Managed by environment' : settings.hasBotToken ? 'Saved · leave blank to keep' : 'Bot token from BotFather'}
@@ -123,7 +120,6 @@ export function TelegramNotifications() {
           </div>
           {notice && <p role="status">{notice}</p>}
         </div>
-        <footer>Use the same bot token and chat ID as AITrader. Alerts run while the NOFX backend is online.</footer>
       </div>
     </div>, document.body)}
   </section>

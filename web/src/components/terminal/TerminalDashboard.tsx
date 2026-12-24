@@ -618,6 +618,8 @@ export function TerminalDashboard({
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>size</td>
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>PnL</td>
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>return%</td>
+                    <td style={{ padding: '0 0 3px 8px', textAlign: 'right' }}>TP %</td>
+                    <td style={{ padding: '0 0 3px 8px', textAlign: 'right' }}>SL %</td>
                     {traderId && !on && <td style={{ padding: '0 0 3px' }} />}
                   </tr>
                 </thead>
@@ -626,6 +628,8 @@ export function TerminalDashboard({
                     const long = /long|buy/i.test(p.side)
                     const win = (p.unrealized_pnl ?? 0) >= 0
                     const notional = Math.abs(p.quantity ?? 0) * (p.mark_price || p.entry_price || 0)
+                    const exitPct = (price?: number) => price && p.entry_price > 0
+                      ? `${((price - p.entry_price) / p.entry_price * (long ? 1 : -1) * 100).toFixed(2)}%` : '—'
                     return (
                       <tr key={`${p.symbol}-${i}`} style={{ borderTop: '1px solid var(--tm-hair)' }}>
                         <td style={{ padding: '5px 0', fontWeight: 500 }}>{baseLabel(p.symbol)}</td>
@@ -634,6 +638,8 @@ export function TerminalDashboard({
                         <td style={{ padding: '5px 0', textAlign: 'right', color: 'var(--tm-ink-2)' }}>{fmtUsd(notional)}</td>
                         <td style={{ padding: '5px 0', textAlign: 'right' }} className={win ? 'tm-up' : 'tm-dn'}>{fmtUsd(p.unrealized_pnl, true)}</td>
                         <td style={{ padding: '5px 0', textAlign: 'right' }} className={win ? 'tm-up' : 'tm-dn'}>{(p.unrealized_pnl_pct ?? 0).toFixed(2)}%</td>
+                        <td title={p.take_profit ? `TP price ${p.take_profit}` : 'No verified take-profit order'} style={{ padding: '5px 0 5px 8px', textAlign: 'right' }} className="tm-up">{exitPct(p.take_profit)}</td>
+                        <td title={p.stop_loss ? `SL price ${p.stop_loss}` : 'No verified stop-loss order'} style={{ padding: '5px 0 5px 8px', textAlign: 'right' }} className="tm-dn">{exitPct(p.stop_loss)}</td>
                         {traderId && !on && (
                           <td style={{ padding: '5px 0 5px 8px', textAlign: 'right', width: 1 }}>
                             <button

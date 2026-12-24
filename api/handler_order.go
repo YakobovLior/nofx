@@ -1,12 +1,14 @@
 package api
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"nofx/logger"
 	"nofx/market"
+	"nofx/trader/bybit"
 	"nofx/trader/types"
 
 	"github.com/gin-gonic/gin"
@@ -173,6 +175,27 @@ func (s *Server) handlePositions(c *gin.Context) {
 
 	if positions == nil {
 		positions = make([]map[string]interface{}, 0)
+	}
+	if b, ok := trader.(*bybit.BybitTrader); ok {
+		for _, position := range positions {
+			symbol, _ := position["symbol"].(string)
+			side, _ := position["side"].(string)
+			entry, _ := position["entryPrice"].(float64)
+			if symbol == "" || entry <= 0 {
+				continue
+			}
+			orders, orderErr := b.GetOpenOrders(symbol)
+			if orderErr != nil {
+				continue
+			}
+			tp, sl := positionProtection(orders, side, entry)
+			if tp > 0 {
+				position["take_profit"] = tp
+			}
+			if sl > 0 {
+				position["stop_loss"] = sl
+			}
+		}
 	}
 	c.JSON(http.StatusOK, positions)
 }
@@ -417,4 +440,37 @@ func (s *Server) handleOpenOrders(c *gin.Context) {
 		openOrders = make([]types.OpenOrder, 0)
 	}
 	c.JSON(http.StatusOK, openOrders)
+}
+
+// positionProtection identifies reduce-only Bybit triggers for the closing side.
+func positionProtection(orders []types.OpenOrder, side string, entry float64) (tp, sl float64) {
+	long := strings.EqualFold(side, "long") || strings.EqualFold(side, "buy")
+	closeSide := "Buy"
+	if long {
+		closeSide = "Sell"
+	}
+	for _, order := range orders {
+		if !order.ReduceOnly || !strings.EqualFold(order.Side, closeSide) || order.StopPrice <= 0 {
+			continue
+		}
+		price := order.StopPrice
+		kind := strings.ToLower(strings.ReplaceAll(order.Type, "_", ""))
+		isTP := strings.Contains(kind, "takeprofit")
+		isSL := strings.Contains(kind, "stoploss")
+		if !isTP && !isSL {
+			// Bybit may label standalone conditional orders simply as Stop.
+			if kind != "stop" && kind != "stopmarket" && kind != "market" {
+				continue
+			}
+			isTP = (long && price > entry) || (!long && price < entry)
+			isSL = (long && price < entry) || (!long && price > entry)
+		}
+		if isTP && (tp == 0 || math.Abs(price-entry) < math.Abs(tp-entry)) {
+			tp = price
+		}
+		if isSL && (sl == 0 || math.Abs(price-entry) < math.Abs(sl-entry)) {
+			sl = price
+		}
+	}
+	return
 }

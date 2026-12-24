@@ -71,11 +71,12 @@ func (s *Server) putTelegram(c *gin.Context) {
 	if ec == "" {
 		chat = req.ChatID
 	}
-	if (token != "" || chat != "" || req.Enabled) && !telegram.Valid(token, chat) {
+	enabled := chat != ""
+	if enabled && !telegram.Valid(token, chat) {
 		c.JSON(400, gin.H{"error": "Enter a valid bot token and chat ID"})
 		return
 	}
-	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, req.Enabled); err != nil {
+	if err = s.store.UpdateTelegram(c.GetString("user_id"), req.BotToken, req.ChatID, enabled); err != nil {
 		c.JSON(400, gin.H{"error": "Cannot save Telegram settings"})
 		return
 	}
