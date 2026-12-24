@@ -673,7 +673,7 @@ export function TerminalDashboard({
           </div>
           <div style={sc}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-              <span className="tm-px" style={{ fontSize: 11 }}>Recent trades</span>
+              <span className="tm-px" style={{ fontSize: 11 }}>Closed positions</span>
               <span className="tm-sc">Recent closes · symbol/side/hold/pnl</span>
             </div>
             {recentTrades.length > 0 ? (
