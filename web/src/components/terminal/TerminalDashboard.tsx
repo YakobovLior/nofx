@@ -589,18 +589,23 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* ── row 3: execution log · risk radar · recent trades ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+        {/* Execution and risk */}
+        <div className="tm-dashboard-pair">
+          <div style={sc}>
             <ExecutionLog decisions={decisions} height={432} />
           </div>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+          <div style={sc}>
             <RiskRadar positions={positions} account={account} config={config} fullStats={fullStats} />
           </div>
+        </div>
+        <div className="tm-rule" />
+
+        {/* Active positions and recent trades */}
+        <div className="tm-dashboard-pair">
           <div style={sc}>
             {/* live open positions (the book right now) */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-              <span className="tm-px" style={{ fontSize: 11 }}>Positions</span>
+              <span className="tm-px" style={{ fontSize: 11 }}>Active positions</span>
               <span className="tm-sc">Current positions · live</span>
               <span className="tm-sc" style={{ marginLeft: 'auto' }}>{positions?.length ?? 0} open</span>
               {traderId && !on && positions && positions.length > 0 && (
@@ -679,9 +684,8 @@ export function TerminalDashboard({
                 </tbody>
               </table>
             ) : <div className="tm-sc" style={{ padding: '8px 0' }}>No open positions.</div>}
-
-            <div className="tm-rule" style={{ margin: '12px 0 10px' }} />
-
+          </div>
+          <div style={sc}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
               <span className="tm-px" style={{ fontSize: 11 }}>Recent trades</span>
               <span className="tm-sc">Recent closes · symbol/side/hold/pnl</span>
@@ -718,8 +722,8 @@ export function TerminalDashboard({
         <div className="tm-rule" />
 
         {/* By-symbol history and edge profile */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+        <div className="tm-dashboard-pair">
+          <div style={sc}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
               <span className="tm-px" style={{ fontSize: 11 }}>By symbol</span>
               <span className="tm-sc">By-symbol history · trades/win/pnl</span>
