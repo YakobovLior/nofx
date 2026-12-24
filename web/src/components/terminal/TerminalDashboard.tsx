@@ -13,7 +13,6 @@ import type {
 } from '../../types'
 import { OrchestrationTopology } from './OrchestrationTopology'
 import { OrderBook } from './OrderBook'
-import { LiquidationMap } from './LiquidationMap'
 import { WinrateMatrix } from './WinrateMatrix'
 import { KlineChart } from './KlineChart'
 import { ExecutionLog } from './ExecutionLog'
@@ -340,7 +339,7 @@ export function TerminalDashboard({
   const maxSymTrades = symbolStats.reduce((m, s) => Math.max(m, s.total_trades), 1)
 
   const sc: CSSProperties = { padding: '10px 14px' }
-  const cellBorder = '1px solid var(--tm-hair)'
+  const cellBorder = '2px solid var(--dashboard-divider)'
 
   // Portal the trader selector + run status into the global nav so the app has
   // a single top bar (no separate dashboard titlebar).
@@ -489,22 +488,9 @@ export function TerminalDashboard({
           </>
         )}
 
-        {/* ── row 1: cost/liq map · live L2 order book · signal matrix (instrument selector)
-              all three columns are locked to one fixed height so the row is always
-              balanced; the K-line flexes to fill any remaining space ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,0.95fr) minmax(0,1.05fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder, height: ROW1_H, overflow: 'hidden' }}>
-            {/* cost/liq heatmap works for both synthetic (hip3_perp) and crypto
-                (perp) markets — pass the likely marketType; the component falls
-                back to the other one if the guess is wrong */}
-            {paidDataEnabled || on ? <LiquidationMap
-              symbol={activeSym}
-              demo={on}
-              marketType={activeMarketType}
-              height={ROW1_H - 130}
-            /> : <div className="tm-sc">Liquidation map requires an enabled Claw402 connection.</div>}
-          </div>
-          <div style={{ ...sc, borderRight: cellBorder, height: ROW1_H, overflow: 'hidden' }}>
+        {/* Order book and signal matrix */}
+        <div className="tm-dashboard-pair">
+          <div style={{ ...sc, height: ROW1_H, overflow: 'hidden' }}>
             <OrderBook symbol={activeRequestSymbol} demo={on} markPrice={positions?.find((p) => baseLabel(p.symbol) === activeSym)?.entry_price} />
           </div>
           <div style={{ ...sc, height: ROW1_H, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
