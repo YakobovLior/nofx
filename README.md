@@ -315,7 +315,10 @@ alerts cover rejected Sniper order attempts and local checks such as insufficien
 available margin. HOLD and WAIT decisions remain silent. For uncertain network
 failures, check Bybit Demo for the actual order status. Telegram receives trade
 symbols, direction, estimated initial margin, AI reason and model for opens, and
-close trigger and available realized P&L for closes. Margin is the filled entry
+close trigger and available realized P&L for closes. Open alerts include the
+submitted TP and SL prices and directional percentage distances from the
+fill price when recorded. Older orders without saved protection levels show
+unavailable. Margin is the filled entry
 notional divided by leverage, allocated to the filled or closed quantity. It
 excludes fees and may differ from exchange margin figures. Unknown triggers or
 missing historical context are shown as unavailable.

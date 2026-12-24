@@ -243,6 +243,9 @@ func (t *BybitTrader) SubmitSniper(id string, c Contract, o *SniperOrder, prior 
 		if err != nil {
 			return "", err
 		}
+		// Record the tick-rounded protection prices actually submitted.
+		o.Stop = dec(p["stopLoss"]).InexactFloat64()
+		o.Target = dec(p["takeProfit"]).InexactFloat64()
 		if !allowed() {
 			return "", fmt.Errorf("permission withdrawn")
 		}

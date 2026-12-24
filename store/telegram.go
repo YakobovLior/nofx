@@ -43,6 +43,7 @@ type TelegramOrderContext struct {
 	OrderID                       string `gorm:"primaryKey"`
 	Symbol, Action, Model, Reason string
 	Leverage                      int
+	Stop, Target                  float64
 }
 
 func (s *Store) SaveTelegramOrderContext(c TelegramOrderContext) error {
@@ -244,6 +245,8 @@ func (s *Store) ApplyTelegramFills(user, trader, tag string, fills []TelegramFil
 			}
 			msg := fmt.Sprintf("%s %s %s\nMargin: %s", f.Symbol, side, kind, amount)
 			if kind == "OPENED" {
+				msg += "\n" + telegramProtection("TP", ctx.Target, price, f.Side)
+				msg += "\n" + telegramProtection("SL", ctx.Stop, price, f.Side)
 				reason := shortTelegramReason(ctx.Reason)
 				if reason == "" {
 					reason = "Unavailable"
@@ -355,6 +358,18 @@ func (s *Store) EnabledTelegram() ([]TelegramConfig, error) {
 	var configs []TelegramConfig
 	err := s.gdb.Where("enabled = ?", true).Find(&configs).Error
 	return configs, err
+}
+
+// Percentages describe the directional price move from the execution price.
+func telegramProtection(label string, level, entry float64, side string) string {
+	if level <= 0 || entry <= 0 || math.IsNaN(level) || math.IsInf(level, 0) || math.IsNaN(entry) || math.IsInf(entry, 0) || (side != "Buy" && side != "Sell") {
+		return label + " - unavailable"
+	}
+	change := (level - entry) / entry * 100
+	if side == "Sell" {
+		change = -change
+	}
+	return fmt.Sprintf("%s - %s (%+.2f%%)", label, strconv.FormatFloat(level, 'f', -1, 64), change)
 }
 
 func shortTelegramReason(s string) string {

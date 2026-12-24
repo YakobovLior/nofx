@@ -276,7 +276,7 @@ func (at *AutoTrader) runSniper() (err error) {
 			if model == "" {
 				model = provider.DefaultGeminiModel
 			}
-			if err := at.store.SaveTelegramOrderContext(store.TelegramOrderContext{UserID: at.userID, TraderID: at.id, OrderID: oid, Symbol: o.Symbol, Action: o.Action, Model: model, Reason: o.Reason, Leverage: o.Leverage}); err != nil {
+			if err := at.store.SaveTelegramOrderContext(store.TelegramOrderContext{UserID: at.userID, TraderID: at.id, OrderID: oid, Symbol: o.Symbol, Action: o.Action, Model: model, Reason: o.Reason, Leverage: o.Leverage, Stop: o.Stop, Target: o.Target}); err != nil {
 				at.logWarnf("Could not save Telegram order context")
 			}
 			act.Reasoning = fmt.Sprintf("%s · %.2f USDT · %s", strings.Join(frames[o.Symbol], "/"), o.Notional, o.Reason)
