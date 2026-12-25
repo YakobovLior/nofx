@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"nofx/mcp"
 	"nofx/store"
@@ -60,16 +61,23 @@ func TestSniperCycle(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			if err := st.Trader().Create(&store.Trader{ID: id, UserID: user, StrategyID: id, Name: store.SniperName, SniperRiskPercent: 10, SniperMinRewardRisk: 1.5, SniperMaxRewardRisk: 2}); err != nil {
+				t.Fatal(err)
+			}
+
 			var intervals []string
 			var submitted map[string]any
 			transport := sniperTestTransport(func(r *http.Request) (*http.Response, error) {
 				if r.URL.Scheme != "https" || r.URL.Host != "api-demo.bybit.com" {
 					t.Fatalf("unexpected destination %s", r.URL)
 				}
+				if r.URL.Path == "/v5/market/time" {
+					return fakeSniperResponse(r, fmt.Sprintf(`{"retCode":0,"time":%d}`, time.Now().UnixMilli())), nil
+				}
 				result := ""
 				switch r.URL.Path {
 				case "/v5/account/wallet-balance":
-					result = `{"list":[{"totalEquity":"1000","totalAvailableBalance":"900"}]}`
+					result = `{"list":[{"totalEquity":"1000","totalWalletBalance":"1000","totalAvailableBalance":"900"}]}`
 				case "/v5/position/list":
 					result = `{"list":[{"symbol":"BTCUSDT","positionIdx":0,"size":"0"}]}`
 					if test.external {
@@ -126,7 +134,7 @@ func TestSniperCycle(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				return fmt.Sprintf(`[{"Symbol":"BTCUSDT","Action":"open_long","Leverage":%d,"Notional":100,"Stop":40000,"Target":52000,"Reason":"test"}]`, test.leverage), nil
+				return fmt.Sprintf(`[{"Symbol":"BTCUSDT","Action":"open_long","Leverage":%d,"Notional":100,"Stop":40000,"Target":67500,"Reason":"test"}]`, test.leverage), nil
 			}}
 			at := &AutoTrader{id: id, userID: user, store: st, config: AutoTraderConfig{AIModel: "gemini", StrategyID: id}, trader: exchange, mcpClient: model, isRunning: true}
 			err = at.runSniper()
@@ -136,7 +144,7 @@ func TestSniperCycle(t *testing.T) {
 			if !slices.Equal(intervals, test.intervals) || test.external && calls != 0 {
 				t.Fatalf("market intervals=%v, model calls=%d", intervals, calls)
 			}
-			if test.wantOrder && (submitted["qty"] != "0.002" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "52000" || submitted["positionIdx"] != float64(0)) {
+			if test.wantOrder && (submitted["qty"] != "0.01" || submitted["stopLoss"] != "40000" || submitted["takeProfit"] != "67500" || submitted["positionIdx"] != float64(0)) {
 				t.Fatalf("incorrect protected order: %v", submitted)
 			}
 		})

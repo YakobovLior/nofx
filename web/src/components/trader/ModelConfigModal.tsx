@@ -167,7 +167,7 @@ export function ModelConfigModal({
                   </svg>
                 </button>
               )}
-              <h3 className="text-xl font-bold" style={{ color: '#192434' }}>
+              <h3 className="text-xl font-bold" style={{ color: 'var(--ink)' }}>
                 {editingModelId
                   ? t('editAIModel', language)
                   : t('addAIModel', language)}
@@ -284,7 +284,7 @@ function ModelSelectionStep({
 }) {
   return (
     <div className="space-y-4">
-      <div className="text-sm font-semibold" style={{ color: '#192434' }}>
+      <div className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>
         {t('modelConfig.chooseProvider', language)}
       </div>
 
@@ -310,7 +310,7 @@ function ModelSelectionStep({
               <div>
                 <div
                   className="font-bold text-base"
-                  style={{ color: '#192434' }}
+                  style={{ color: 'var(--ink)' }}
                 >
                   Claw402
                   <a
@@ -320,7 +320,7 @@ function ModelSelectionStep({
                     onClick={(e) => e.stopPropagation()}
                     className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded-sm"
                     style={{
-                      color: '#295be8',
+                      color: 'var(--brand)',
                       background: 'rgba(41,91,232, 0.1)',
                     }}
                   >
@@ -421,7 +421,7 @@ function StandardProviderConfigForm({
       <div
         className="p-4 rounded-xl flex items-center gap-4"
         style={{
-          background: '#f6f8fc',
+          background: 'var(--panel-bg-hover)',
           border: '1px solid rgba(25,36,52,0.14)',
         }}
       >
@@ -430,14 +430,14 @@ function StandardProviderConfigForm({
             width: 32,
             height: 32,
           }) || (
-            <span className="text-lg font-bold" style={{ color: '#295be8' }}>
+            <span className="text-lg font-bold" style={{ color: 'var(--brand)' }}>
               {selectedModel.name[0]}
             </span>
           )}
         </div>
         <div className="flex-1">
-          <div className="font-semibold text-lg" style={{ color: '#192434' }}>
-            {getShortName(selectedModel.name)}
+          <div className="font-semibold text-lg" style={{ color: 'var(--ink)' }}>
+            {selectedModel.customModelName?.trim() || getShortName(selectedModel.name)}
           </div>
           <div className="text-xs" style={{ color: '#707e92' }}>
             {selectedModel.provider} •{' '}
@@ -456,8 +456,8 @@ function StandardProviderConfigForm({
               border: '1px solid rgba(41,91,232, 0.3)',
             }}
           >
-            <ExternalLink className="w-4 h-4" style={{ color: '#295be8' }} />
-            <span className="text-sm font-medium" style={{ color: '#295be8' }}>
+            <ExternalLink className="w-4 h-4" style={{ color: 'var(--brand)' }} />
+            <span className="text-sm font-medium" style={{ color: 'var(--brand)' }}>
               {t('modelConfig.getApiKey', language)}
             </span>
           </a>
@@ -502,11 +502,11 @@ function StandardProviderConfigForm({
       <div className="space-y-2">
         <label
           className="flex items-center gap-2 text-sm font-semibold"
-          style={{ color: '#192434' }}
+          style={{ color: 'var(--ink)' }}
         >
           <svg
             className="w-4 h-4"
-            style={{ color: '#295be8' }}
+            style={{ color: 'var(--brand)' }}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -531,9 +531,9 @@ function StandardProviderConfigForm({
           }
           className="w-full px-4 py-3 rounded-xl"
           style={{
-            background: '#f6f8fc',
+            background: 'var(--panel-bg-hover)',
             border: '1px solid rgba(25,36,52,0.14)',
-            color: '#192434',
+            color: 'var(--ink)',
           }}
           required={!(editingModelId && selectedModel.has_api_key)}
         />
@@ -543,11 +543,11 @@ function StandardProviderConfigForm({
       <div className="space-y-2">
         <label
           className="flex items-center gap-2 text-sm font-semibold"
-          style={{ color: '#192434' }}
+          style={{ color: 'var(--ink)' }}
         >
           <svg
             className="w-4 h-4"
-            style={{ color: '#295be8' }}
+            style={{ color: 'var(--brand)' }}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -568,9 +568,9 @@ function StandardProviderConfigForm({
           placeholder={t('customBaseURLPlaceholder', language)}
           className="w-full px-4 py-3 rounded-xl"
           style={{
-            background: '#f6f8fc',
+            background: 'var(--panel-bg-hover)',
             border: '1px solid rgba(25,36,52,0.14)',
-            color: '#192434',
+            color: 'var(--ink)',
           }}
         />
         <div className="text-xs" style={{ color: '#707e92' }}>
@@ -582,11 +582,11 @@ function StandardProviderConfigForm({
       <div className="space-y-2">
         <label
           className="flex items-center gap-2 text-sm font-semibold"
-          style={{ color: '#192434' }}
+          style={{ color: 'var(--ink)' }}
         >
           <svg
             className="w-4 h-4"
-            style={{ color: '#295be8' }}
+            style={{ color: 'var(--brand)' }}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -607,9 +607,9 @@ function StandardProviderConfigForm({
           placeholder={t('customModelNamePlaceholder', language)}
           className="w-full px-4 py-3 rounded-xl"
           style={{
-            background: '#f6f8fc',
+            background: 'var(--panel-bg-hover)',
             border: '1px solid rgba(25,36,52,0.14)',
-            color: '#192434',
+            color: 'var(--ink)',
           }}
         />
         <div className="text-xs" style={{ color: '#707e92' }}>
@@ -627,7 +627,7 @@ function StandardProviderConfigForm({
       >
         <div
           className="text-sm font-semibold mb-2 flex items-center gap-2"
-          style={{ color: '#295be8' }}
+          style={{ color: 'var(--brand)' }}
         >
           <Brain className="w-4 h-4" />
           {t('information', language)}

@@ -16,7 +16,6 @@ import { LoginPage } from '../components/auth/LoginPage'
 import { RegisterPage } from '../components/auth/RegisterPage'
 import { ResetPasswordPage } from '../components/auth/ResetPasswordPage'
 import { SetupPage } from '../components/modals/SetupPage'
-import { CompetitionPage } from '../components/trader/CompetitionPage'
 import { AITradersPage } from '../components/trader/AITradersPage'
 import { TraderLaunchGuestPage } from '../components/trader/TraderLaunchGuestPage'
 import { FAQPage } from '../pages/FAQPage'
@@ -157,7 +156,7 @@ function AppChrome({
   return (
     <div
       className="nofx-shell min-h-screen"
-      style={{ background: '#f6f8fc', color: '#192434' }}
+      style={{ background: 'var(--canvas)', color: 'var(--ink)' }}
     >
       <HeaderBar
         isLoggedIn={!!user}
@@ -468,18 +467,7 @@ export function AppRoutes() {
             )
           }
         />
-        <Route
-          path={ROUTES.competition}
-          element={
-            isAuthenticated ? (
-              <AppChrome currentPage="competition" animateContent>
-                <CompetitionPage />
-              </AppChrome>
-            ) : (
-              <LandingPage />
-            )
-          }
-        />
+        <Route path="/competition" element={<Navigate to={ROUTES.dashboard} replace />} />
         <Route
           path={ROUTES.strategyMarket}
           element={

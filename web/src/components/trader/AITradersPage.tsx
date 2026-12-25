@@ -1,3 +1,4 @@
+import { TelegramNotifications } from './TelegramNotifications'
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import useSWR from 'swr'
@@ -375,26 +376,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
         toast.error(error.message)
         return
       }
-      toast.error(t('operationFailed', language))
-    }
-  }
-
-  const handleToggleCompetition = async (
-    traderId: string,
-    currentShowInCompetition: boolean
-  ) => {
-    try {
-      const newValue = !currentShowInCompetition
-      await api.toggleCompetition(traderId, newValue)
-      toast.success(
-        newValue
-          ? t('aiTradersToast.showInCompetition', language)
-          : t('aiTradersToast.hideInCompetition', language)
-      )
-
-      await mutateTraders()
-    } catch (error) {
-      console.error('Failed to toggle competition visibility:', error)
       toast.error(t('operationFailed', language))
     }
   }
@@ -849,9 +830,14 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   onExchangeClick={handleExchangeClick}
                   onToggleExchangeAddress={toggleExchangeAddressVisibility}
                   onCopyAddress={handleCopyAddress}
-                />
+                >
+                  <TelegramNotifications />
+                </ConfigStatusGrid>
               )}
 
+              {configError && <TelegramNotifications />}
+
+              {!isTradersLoading && traders && traders.length === 0 && (
               <section className="config-next">
                 <span className="config-eyebrow">WHAT’S NEXT?</span>
                 <h3>From connections to your first trade.</h3>
@@ -868,6 +854,7 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                   </button>
                 </div>
               </section>
+              )}
             </>
           )}
           {configView === 'autopilot' && (
@@ -917,7 +904,6 @@ export function AITradersPage({ onTraderSelect }: AITradersPageProps) {
                 onNavigate={(path) => navigate(path)}
                 onEditTrader={handleEditTrader}
                 onToggleTrader={handleToggleTrader}
-                onToggleCompetition={handleToggleCompetition}
                 onDeleteTrader={handleDeleteTrader}
                 onToggleTraderAddress={toggleTraderAddressVisibility}
                 onCopyAddress={handleCopyAddress}

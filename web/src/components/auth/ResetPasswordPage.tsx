@@ -25,7 +25,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: '#f6f8fc' }}>
+    <div className="min-h-screen" style={{ background: 'var(--canvas)' }}>
       <Header simple />
 
       <div
@@ -49,9 +49,9 @@ export function ResetPasswordPage() {
               className="w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full"
               style={{ background: 'rgba(41,91,232, 0.1)' }}
             >
-              <KeyRound className="w-8 h-8" style={{ color: '#295be8' }} />
+              <KeyRound className="w-8 h-8" style={{ color: 'var(--brand)' }} />
             </div>
-            <h1 className="text-2xl font-bold" style={{ color: '#192434' }}>
+            <h1 className="text-2xl font-bold" style={{ color: 'var(--ink)' }}>
               {t('resetPasswordTitle', language)}
             </h1>
           </div>
@@ -59,11 +59,11 @@ export function ResetPasswordPage() {
           {/* CLI recovery instructions */}
           <div
             className="rounded-lg p-6"
-            style={{ background: '#ffffff', border: '1px solid rgba(25,36,52,0.14)' }}
+            style={{ background: 'var(--surface)', border: '1px solid rgba(25,36,52,0.14)' }}
           >
             <p
               className="text-sm leading-relaxed mb-4"
-              style={{ color: '#192434' }}
+              style={{ color: 'var(--ink)' }}
             >
               {t('resetPasswordCliIntro', language)}
             </p>
@@ -74,7 +74,7 @@ export function ResetPasswordPage() {
             >
               <code
                 className="break-all"
-                style={{ color: '#295be8' }}
+                style={{ color: 'var(--brand)' }}
               >
                 {RESET_PASSWORD_COMMAND}
               </code>

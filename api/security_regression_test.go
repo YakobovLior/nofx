@@ -18,53 +18,16 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestSecurityPublicCompetitionRechecksCachedVisibility(t *testing.T) {
-	st := securityStore(t)
-	for _, id := range []string{"private", "public"} {
-		if err := st.Trader().Create(&store.Trader{ID: id, UserID: "owner", Name: id, AIModelID: "fixture", ExchangeID: "fixture"}); err != nil {
-			t.Fatal(err)
+func TestRemovedLeaderboardRoutes(t *testing.T) {
+	s := NewServer(nil, nil, nil, 0)
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/competition"}, {"GET", "/api/top-traders"},
+		{"GET", "/api/traders"}, {"GET", "/api/traders/example/public-config"},
+		{"POST", "/api/equity-history-batch"}, {"PUT", "/api/traders/example/competition"},
+	} {
+		if w := securityRequest(s.router, tc.method, tc.path, `{}`, ""); w.Code != 404 {
+			t.Fatalf("%s %s: %d", tc.method, tc.path, w.Code)
 		}
-	}
-	if err := st.Trader().UpdateShowInCompetition("owner", "private", false); err != nil {
-		t.Fatal(err)
-	}
-	s := NewServer(nil, st, nil, 0)
-	cached := map[string]interface{}{
-		"traders": []map[string]interface{}{{"trader_id": "private"}, {"trader_id": "public"}, {"trader_id": "deleted"}},
-		"count":   3, "total_count": 3,
-	}
-	data, err := s.filterPublicCompetition(cached)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows := data["traders"].([]map[string]interface{})
-	if len(rows) != 1 || rows[0]["trader_id"] != "public" || data["count"] != 1 || data["total_count"] != 1 {
-		t.Fatal(data)
-	}
-	if err := st.Trader().UpdateShowInCompetition("owner", "public", false); err != nil {
-		t.Fatal(err)
-	}
-	data, err = s.filterPublicCompetition(cached)
-	if err != nil || data["count"] != 0 || data["total_count"] != 0 {
-		t.Fatal("cached data survived opt-out", data, err)
-	}
-	if cached["count"] != 3 || len(cached["traders"].([]map[string]interface{})) != 3 {
-		t.Fatal("shared cache was mutated")
-	}
-	// Private and absent traders must be indistinguishable; neither should
-	// reach the nil runtime manager or query account/exchange data.
-	private := securityRequest(s.router, "GET", "/api/traders/private/public-config", "", "")
-	absent := securityRequest(s.router, "GET", "/api/traders/missing/public-config", "", "")
-	if private.Code != 404 || absent.Code != 404 || private.Body.String() != absent.Body.String() {
-		t.Fatal(private.Code, private.Body.String(), absent.Code, absent.Body.String())
-	}
-	sqlDB, _ := st.GormDB().DB()
-	_ = sqlDB.Close()
-	if _, err := s.filterPublicCompetition(cached); err == nil {
-		t.Fatal("visibility lookup failure must fail closed")
-	}
-	if w := securityRequest(s.router, "GET", "/api/traders/private/public-config", "", ""); w.Code != 500 {
-		t.Fatal("database failure exposed config", w.Code)
 	}
 }
 
@@ -178,11 +141,6 @@ func TestSecurityLoginThrottleRejectsSpoofedHeaders(t *testing.T) {
 
 func TestRemovedTelegramRoutes(t *testing.T) {
 	s := NewServer(nil, nil, nil, 0)
-	for _, route := range s.router.Routes() {
-		if strings.Contains(route.Path, "telegram") {
-			t.Fatalf("removed endpoint still registered: %s", route.Path)
-		}
-	}
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/telegram"}, {"POST", "/api/telegram"},
 		{"POST", "/api/telegram/model"}, {"DELETE", "/api/telegram/binding"},
@@ -429,48 +387,34 @@ func TestSecurityLogoutRejectsEquivalentTokenEncodings(t *testing.T) {
 	}
 }
 
-func TestSecurityBatchEquityRespectsOptOut(t *testing.T) {
+func TestEquityHistoryRequiresOwner(t *testing.T) {
+	securityJWTSecret(t)
 	st := securityStore(t)
-	for _, id := range []string{"private", "public"} {
-		tr := &store.Trader{ID: id, UserID: "owner", Name: id, AIModelID: "fixture", ExchangeID: "fixture", InitialBalance: 1000}
-		if err := st.Trader().Create(tr); err != nil {
-			t.Fatal(err)
-		}
-		if err := st.GormDB().Model(tr).Update("show_in_competition", id == "public").Error; err != nil {
-			t.Fatal(err)
-		}
-		if err := st.Equity().Save(&store.EquitySnapshot{TraderID: id, TotalEquity: 1234.56, Timestamp: time.Now().UTC()}); err != nil {
+	for _, id := range []string{"owner", "other"} {
+		if err := st.User().Create(&store.User{ID: id, Email: id + "@example.test", PasswordHash: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	s := NewServer(manager.NewTraderManager(), st, nil, 0)
-	for _, body := range []string{`{"trader_ids":["private","public","missing"]}`, `{"trader_ids":["private","public","missing"],"hours":24}`} {
-		w := securityRequest(s.router, "POST", "/api/equity-history-batch", body, "")
-		var data struct {
-			Histories map[string]json.RawMessage `json:"histories"`
-			Errors    map[string]string          `json:"errors"`
-			Count     int                        `json:"count"`
-		}
-		if w.Code != 200 {
-			t.Fatal(w.Code)
-		}
-		if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
-			t.Fatal(err)
-		}
-		if data.Count != 1 || data.Histories["private"] != nil || data.Histories["missing"] != nil || !strings.Contains(string(data.Histories["public"]), "1234.56") {
-			t.Fatal(w.Body.String())
-		}
-		if data.Errors["private"] != data.Errors["missing"] {
-			t.Fatal("private trader existence leaked")
-		}
-	}
-	// Opt-out takes effect even after a successful public request.
-	if err := st.GormDB().Model(&store.Trader{}).Where("id = ?", "public").Update("show_in_competition", false).Error; err != nil {
+	if err := st.Trader().Create(&store.Trader{ID: "private", UserID: "owner", Name: "private", AIModelID: "fixture", ExchangeID: "fixture"}); err != nil {
 		t.Fatal(err)
 	}
-	w := securityRequest(s.router, "POST", "/api/equity-history-batch", `{"trader_ids":["public"]}`, "")
-	if strings.Contains(w.Body.String(), "1234.56") {
-		t.Fatal("opt-out retained a public balance")
+	srv := NewServer(manager.NewTraderManager(), st, nil, 0)
+	for _, tc := range []struct {
+		user string
+		want int
+	}{{"", 401}, {"other", 404}, {"owner", 200}} {
+		token := ""
+		if tc.user != "" {
+			var err error
+			token, err = auth.GenerateJWT(tc.user, tc.user+"@example.test", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		w := securityRequest(srv.router, "GET", "/api/equity-history?trader_id=private", "", token)
+		if w.Code != tc.want {
+			t.Fatalf("user %s: %d %s", tc.user, w.Code, w.Body.String())
+		}
 	}
 }
 

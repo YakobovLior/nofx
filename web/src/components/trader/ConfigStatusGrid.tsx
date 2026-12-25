@@ -8,6 +8,7 @@ import {
   Plus,
   ArrowUpRight,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { AIModel, Exchange, ExchangeAccountState } from '../../types'
 import type { Language } from '../../i18n/translations'
 import { getModelIcon } from '../common/ModelIcons'
@@ -37,6 +38,7 @@ interface ConfigStatusGridProps {
   onAddModel?: () => void
   onAddExchange?: () => void
   loading?: boolean
+  children?: ReactNode
 }
 const displayFunds = (value: string) => {
   const raw = value.replace(/,/g, '').trim()
@@ -93,7 +95,11 @@ export function ConfigStatusGrid({
   onAddModel,
   onAddExchange,
   loading,
+  children,
 }: ConfigStatusGridProps) {
+  const visibleModels = configuredModels.filter(model =>
+    model.provider !== 'claw402' || model.enabled || getModelUsageInfo(model.id).totalCount > 0
+  )
   return (
     <div className="config-connections">
       <section className="config-card" aria-labelledby="config-models-title">
@@ -119,12 +125,12 @@ export function ConfigStatusGrid({
               Loading AI connections…
             </p>
           ) : (
-            configuredModels.map((model) => (
+            visibleModels.map((model) => (
               <article className="config-connection" key={model.id}>
                 <button
                   className="config-connection-main"
                   onClick={() => onModelClick(model.id)}
-                  aria-label={`Edit ${model.name}`}
+                  aria-label={`Edit ${model.customModelName?.trim() || model.name}`}
                 >
                   <span className="config-provider-icon">
                     {getModelIcon(model.provider || model.id, {
@@ -133,9 +139,9 @@ export function ConfigStatusGrid({
                     }) || <Brain size={22} />}
                   </span>
                   <span className="config-connection-name">
-                    <strong>{model.name}</strong>
+                    <strong>{model.customModelName?.trim() || model.name}</strong>
                     <span>
-                      {model.customModelName ||
+                      {model.customModelName?.trim() ? model.provider :
                         AI_PROVIDER_CONFIG[model.provider]?.defaultModel ||
                         model.provider}
                     </span>
@@ -174,7 +180,7 @@ export function ConfigStatusGrid({
               </article>
             ))
           )}
-          {!loading && !configuredModels.length && (
+          {!loading && !visibleModels.length && (
             <div className="config-empty">
               <Brain size={28} />
               <h3>Add your first AI connection</h3>
@@ -356,6 +362,7 @@ export function ConfigStatusGrid({
           an active bot.
         </footer>
       </section>
+      {children}
     </div>
   )
 }

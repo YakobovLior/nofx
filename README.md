@@ -294,3 +294,50 @@ If NOFX is useful to you, a star helps other traders find it.
 [AGPL-3.0](LICENSE)
 
 <sub>Automated trading involves substantial risk. AI-driven strategies are experimental and can lose money. Size positions appropriately, understand each venue, and never trade funds you cannot afford to lose. Full [disclaimer](DISCLAIMER.md).</sub>
+
+### Telegram notifications
+
+Open **Config → Connections → Telegram notifications**. Enter the bot token and
+chat ID used by AITrader, or configure `NOFX_TELEGRAM_BOT_TOKEN` and
+`NOFX_TELEGRAM_CHAT_ID` in the backend environment. The AITrader variable names
+`VITE_TELEGRAM_BOT_TOKEN` and `VITE_TELEGRAM_CHAT_ID` are also accepted.
+Environment-managed fields are read-only. Save settings, then use **Send test
+message** to verify delivery. Enable notifications when ready.
+
+Messages have a `[NOFX]` prefix. The backend polls Bybit Demo execution
+history for confirmed Autonomous AI Sniper fills, including stop and target
+closes. Each partial fill can produce an alert. Shared-account positions whose
+ownership cannot be established are skipped. The initial history lookup covers
+up to seven days, so older positions may lack an ownership record. Alerts
+continue when Autopilot is stopped while the backend remains online. Delivery
+failures are retried while notifications are enabled. **Order failed or blocked**
+alerts cover rejected Sniper order attempts and local checks such as insufficient
+available margin. HOLD and WAIT decisions remain silent. For uncertain network
+failures, check Bybit Demo for the actual order status. Telegram receives trade
+symbols, direction, estimated initial margin, AI reason and model for opens, and
+close trigger and available realized P&L for closes. Open alerts include the
+submitted TP and SL prices and directional percentage distances from the
+fill price when recorded. Older orders without saved protection levels show
+unavailable. Margin is the filled entry
+notional divided by leverage, allocated to the filled or closed quantity. It
+excludes fees and may differ from exchange margin figures. Unknown triggers or
+missing historical context are shown as unavailable.
+
+
+### Sniper position sizing on Bybit Demo
+
+Set **AI Sniper → Autopilot → Risk per position** and save to change the
+percentage for new entries. The default is 10%. For each new entry, NOFX
+calculates quantity using the configured percentage of the latest Bybit
+wallet balance divided by the absolute difference between the current price
+and the tick-rounded stop price. Notional is quantity times price. Gemini
+selects the stop, target and leverage. Quantity is rounded down to the contract
+step and capped by contract limits and 90% of available margin at the selected
+leverage. Orders below exchange minimums are rejected.
+
+For example, a 600 USDT wallet and a 1.5% stop distance imply a 60 USDT
+planned loss and 4,000 USDT notional before rounding and caps. At 20x the
+initial margin is approximately 200 USDT. Each subsequent entry uses the
+latest wallet balance. Existing positions are unchanged. Fees, funding,
+slippage, gaps and liquidation can increase actual losses. Multiple open
+positions can expose the account to more than 10% combined planned loss.

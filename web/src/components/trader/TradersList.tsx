@@ -34,7 +34,6 @@ interface TradersListProps {
   onNavigate: (path: string) => void
   onEditTrader: (traderId: string) => void
   onToggleTrader: (traderId: string, running: boolean) => void
-  onToggleCompetition: (traderId: string, currentShowInCompetition: boolean) => void
   onDeleteTrader: (traderId: string) => void
   onToggleTraderAddress: (traderId: string) => void
   onCopyAddress: (id: string, address: string) => void
@@ -53,7 +52,6 @@ export function TradersList({
   onNavigate,
   onEditTrader,
   onToggleTrader,
-  onToggleCompetition,
   onDeleteTrader,
   onToggleTraderAddress,
   onCopyAddress,
@@ -63,11 +61,11 @@ export function TradersList({
       <div className="flex items-center justify-between mb-4 md:mb-5">
         <h2
           className="text-lg md:text-xl font-bold flex items-center gap-2"
-          style={{ color: '#192434' }}
+          style={{ color: 'var(--ink)' }}
         >
           <Users
             className="w-5 h-5 md:w-6 md:h-6"
-            style={{ color: '#295be8' }}
+            style={{ color: 'var(--brand)' }}
           />
           {t('currentTraders', language)}
         </h2>
@@ -89,7 +87,6 @@ export function TradersList({
               onNavigate={onNavigate}
               onEditTrader={onEditTrader}
               onToggleTrader={onToggleTrader}
-              onToggleCompetition={onToggleCompetition}
               onDeleteTrader={onDeleteTrader}
               onToggleTraderAddress={onToggleTraderAddress}
               onCopyAddress={onCopyAddress}
@@ -114,7 +111,7 @@ function TradersLoadingSkeleton() {
         <div
           key={i}
           className="flex flex-col md:flex-row md:items-center justify-between p-3 md:p-4 rounded-sm gap-3 md:gap-4 animate-pulse"
-          style={{ background: '#ffffff', border: '1px solid rgba(25,36,52,0.14)' }}
+          style={{ background: 'var(--surface)', border: '1px solid rgba(25,36,52,0.14)' }}
         >
           <div className="flex items-center gap-3 md:gap-4">
             <div className="w-10 h-10 md:w-12 md:h-12 rounded-full skeleton"></div>
@@ -180,7 +177,6 @@ function TraderRow({
   onNavigate,
   onEditTrader,
   onToggleTrader,
-  onToggleCompetition,
   onDeleteTrader,
   onToggleTraderAddress,
   onCopyAddress,
@@ -194,7 +190,6 @@ function TraderRow({
   onNavigate: (path: string) => void
   onEditTrader: (traderId: string) => void
   onToggleTrader: (traderId: string, running: boolean) => void
-  onToggleCompetition: (traderId: string, currentShowInCompetition: boolean) => void
   onDeleteTrader: (traderId: string) => void
   onToggleTraderAddress: (traderId: string) => void
   onCopyAddress: (id: string, address: string) => void
@@ -208,7 +203,7 @@ function TraderRow({
   return (
     <div
       className="flex flex-col md:flex-row md:items-center justify-between p-3 md:p-4 rounded-sm transition-all hover:-translate-y-px gap-3 md:gap-4"
-      style={{ background: '#ffffff', border: '1px solid rgba(25,36,52,0.14)' }}
+      style={{ background: 'var(--surface)', border: '1px solid rgba(25,36,52,0.14)' }}
     >
       <div className="flex items-center gap-3 md:gap-4">
         <div className="shrink-0">
@@ -226,7 +221,7 @@ function TraderRow({
         <div className="min-w-0">
           <div
             className="font-bold text-base md:text-lg truncate"
-            style={{ color: '#192434' }}
+            style={{ color: 'var(--ink)' }}
           >
             {trader.trader_name}
           </div>
@@ -256,7 +251,7 @@ function TraderRow({
               border: '1px solid rgba(41,91,232, 0.2)',
             }}
           >
-            <span className="text-xs font-mono" style={{ color: '#295be8' }}>
+            <span className="text-xs font-mono" style={{ color: 'var(--brand)' }}>
               {isVisible ? walletAddr : truncateAddress(walletAddr)}
             </span>
             <button
@@ -330,7 +325,7 @@ function TraderRow({
             className="px-2 md:px-3 py-1.5 md:py-2 rounded-sm text-xs md:text-sm font-semibold transition-all hover:scale-105 flex items-center gap-1 whitespace-nowrap"
             style={{
               background: 'rgba(41,91,232, 0.1)',
-              color: '#295be8',
+              color: 'var(--brand)',
             }}
           >
             <BarChart3 className="w-3 h-3 md:w-4 md:h-4" />
@@ -375,29 +370,6 @@ function TraderRow({
             {trader.is_running
               ? t('stop', language)
               : t('start', language)}
-          </button>
-
-          <button
-            onClick={() => onToggleCompetition(trader.trader_id, trader.show_in_competition ?? true)}
-            className="px-2 md:px-3 py-1.5 md:py-2 rounded-sm text-xs md:text-sm font-semibold transition-all hover:scale-105 whitespace-nowrap flex items-center gap-1"
-            style={
-              trader.show_in_competition !== false
-                ? {
-                  background: 'rgba(46, 139, 87, 0.1)',
-                  color: '#2E8B57',
-                }
-                : {
-                  background: 'rgba(138, 132, 120, 0.1)',
-                  color: '#707e92',
-                }
-            }
-            title={trader.show_in_competition !== false ? 'Shown in arena' : 'Hidden from arena'}
-          >
-            {trader.show_in_competition !== false ? (
-              <Eye className="w-3 h-3 md:w-4 md:h-4" />
-            ) : (
-              <EyeOff className="w-3 h-3 md:w-4 md:h-4" />
-            )}
           </button>
 
           <button

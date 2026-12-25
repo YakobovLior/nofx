@@ -412,7 +412,7 @@ func (s *Server) handleCreateTrader(c *gin.Context) {
 		isCrossMargin = *req.IsCrossMargin
 	}
 
-	showInCompetition := true // Default to show in competition
+	showInCompetition := false // Leaderboard is unavailable
 	if req.ShowInCompetition != nil {
 		showInCompetition = *req.ShowInCompetition
 	}

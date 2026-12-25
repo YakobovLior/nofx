@@ -72,7 +72,7 @@ function StatCard({
     <div
       className="rounded-lg p-4 transition-all duration-200 hover:scale-[1.02]"
       style={{
-        background: '#ffffff',
+        background: 'var(--surface)',
         border: '1px solid rgba(25,36,52,0.14)',
       }}
     >
@@ -121,7 +121,7 @@ function SymbolStatsRow({ stat }: { stat: SymbolStats }) {
       style={{ borderBottom: '1px solid rgba(25,36,52,0.14)' }}
     >
       <div className="flex items-center gap-3">
-        <span className="font-mono font-semibold" style={{ color: '#192434' }}>
+        <span className="font-mono font-semibold" style={{ color: 'var(--ink)' }}>
           {(stat.symbol || '').replace('USDT', '')}
         </span>
         <span className="text-xs" style={{ color: '#707e92' }}>
@@ -165,7 +165,7 @@ function DirectionStatsCard({ stat, language }: { stat: DirectionStats; language
     <div
       className="rounded-lg p-4"
       style={{
-        background: '#ffffff',
+        background: 'var(--surface)',
         border: `1px solid ${iconColor}33`,
       }}
     >
@@ -183,7 +183,7 @@ function DirectionStatsCard({ stat, language }: { stat: DirectionStats; language
           <div className="text-xs mb-1" style={{ color: '#707e92' }}>
             {t('positionHistory.trades', language)}
           </div>
-          <div className="font-mono font-semibold" style={{ color: '#192434' }}>
+          <div className="font-mono font-semibold" style={{ color: 'var(--ink)' }}>
             {tradeCount}
           </div>
         </div>
@@ -265,7 +265,7 @@ function PositionRow({ position }: { position: HistoricalPosition }) {
       {/* Symbol */}
       <td className="py-3 px-4">
         <div className="flex items-center gap-2">
-          <span className="font-mono font-semibold" style={{ color: '#192434' }}>
+          <span className="font-mono font-semibold" style={{ color: 'var(--ink)' }}>
             {(position.symbol || '').replace('USDT', '')}
           </span>
           <span
@@ -282,12 +282,12 @@ function PositionRow({ position }: { position: HistoricalPosition }) {
       </td>
 
       {/* Entry Price */}
-      <td className="py-3 px-4 text-right font-mono" style={{ color: '#192434' }}>
+      <td className="py-3 px-4 text-right font-mono" style={{ color: 'var(--ink)' }}>
         {formatPrice(entryPrice)}
       </td>
 
       {/* Exit Price */}
-      <td className="py-3 px-4 text-right font-mono" style={{ color: '#192434' }}>
+      <td className="py-3 px-4 text-right font-mono" style={{ color: 'var(--ink)' }}>
         {formatPrice(exitPrice)}
       </td>
 
@@ -297,7 +297,7 @@ function PositionRow({ position }: { position: HistoricalPosition }) {
       </td>
 
       {/* Position Value (Entry Price * Quantity) */}
-      <td className="py-3 px-4 text-right font-mono" style={{ color: '#192434' }}>
+      <td className="py-3 px-4 text-right font-mono" style={{ color: 'var(--ink)' }}>
         {formatNumber(entryPrice * displayQty)}
       </td>
 
@@ -500,12 +500,12 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
       <div
         className="rounded-lg p-12 text-center"
         style={{
-          background: '#ffffff',
+          background: 'var(--surface)',
           border: '1px solid rgba(25,36,52,0.14)',
         }}
       >
         <div className="text-4xl mb-4">📊</div>
-        <div className="text-lg font-semibold mb-2" style={{ color: '#192434' }}>
+        <div className="text-lg font-semibold mb-2" style={{ color: 'var(--ink)' }}>
           {t('positionHistory.noHistory', language)}
         </div>
         <div style={{ color: '#707e92' }}>
@@ -633,13 +633,13 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
         <div
           className="rounded-lg p-4"
           style={{
-            background: '#ffffff',
+            background: 'var(--surface)',
             border: '1px solid rgba(25,36,52,0.14)',
           }}
         >
           <div className="flex items-center gap-2 mb-4">
             <span className="text-lg">🏅</span>
-            <span className="font-semibold" style={{ color: '#192434' }}>
+            <span className="font-semibold" style={{ color: 'var(--ink)' }}>
               {t('positionHistory.symbolPerformance', language)}
             </span>
           </div>
@@ -655,7 +655,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
       <div
         className="rounded-lg overflow-hidden"
         style={{
-          background: '#ffffff',
+          background: 'var(--surface)',
           border: '1px solid rgba(25,36,52,0.14)',
         }}
       >
@@ -679,7 +679,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
               style={{
                 background: '#edf1f7',
                 border: '1px solid rgba(25,36,52,0.14)',
-                color: '#192434',
+                color: 'var(--ink)',
               }}
             />
           </div>
@@ -726,7 +726,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
               style={{
                 background: '#edf1f7',
                 border: '1px solid rgba(25,36,52,0.14)',
-                color: '#192434',
+                color: 'var(--ink)',
               }}
             />
           </div>
@@ -852,7 +852,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                 style={{
                   background: '#edf1f7',
                   border: '1px solid rgba(25,36,52,0.14)',
-                  color: '#192434',
+                  color: 'var(--ink)',
                 }}
               />
             </div>
@@ -866,7 +866,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                   className="px-2 py-1 rounded-sm text-xs transition-colors disabled:opacity-30"
                   style={{
                     background: currentPage === 1 ? 'transparent' : '#edf1f7',
-                    color: '#192434',
+                    color: 'var(--ink)',
                   }}
                 >
                   «
@@ -877,12 +877,12 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                   className="px-2 py-1 rounded-sm text-xs transition-colors disabled:opacity-30"
                   style={{
                     background: currentPage === 1 ? 'transparent' : '#edf1f7',
-                    color: '#192434',
+                    color: 'var(--ink)',
                   }}
                 >
                   ‹
                 </button>
-                <span className="px-3 text-xs" style={{ color: '#192434' }}>
+                <span className="px-3 text-xs" style={{ color: 'var(--ink)' }}>
                   {currentPage} / {totalPages}
                 </span>
                 <button
@@ -891,7 +891,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                   className="px-2 py-1 rounded-sm text-xs transition-colors disabled:opacity-30"
                   style={{
                     background: currentPage === totalPages ? 'transparent' : '#edf1f7',
-                    color: '#192434',
+                    color: 'var(--ink)',
                   }}
                 >
                   ›
@@ -902,7 +902,7 @@ export function PositionHistory({ traderId }: PositionHistoryProps) {
                   className="px-2 py-1 rounded-sm text-xs transition-colors disabled:opacity-30"
                   style={{
                     background: currentPage === totalPages ? 'transparent' : '#edf1f7',
-                    color: '#192434',
+                    color: 'var(--ink)',
                   }}
                 >
                   »

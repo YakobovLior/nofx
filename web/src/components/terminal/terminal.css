@@ -30,6 +30,62 @@
   box-sizing: border-box;
 }
 
+.nofx-dashboard {
+  --dashboard-divider: #c3cddd;
+}
+
+[data-theme='dark'] .nofx-dashboard {
+  --dashboard-divider: #46566d;
+}
+
+.nofx-dashboard .tm-rule {
+  height: 2px;
+  background: var(--dashboard-divider);
+}
+
+/* Increase reading size within the existing dashboard grid and scroll areas. */
+.nofx-dashboard .tm-sc {
+  font-size: 12px !important;
+}
+
+.nofx-dashboard .tm-px {
+  font-size: 13px !important;
+}
+
+.nofx-dashboard table.tm-mono,
+.nofx-dashboard .tm-dashboard-pair .tm-mono {
+  font-size: 12px !important;
+}
+
+.nofx-dashboard .tm-dashboard-pair > * {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tm-dashboard-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tm-dashboard-pair > * {
+  min-width: 0;
+}
+
+.tm-dashboard-pair > :first-child {
+  border-right: 2px solid var(--dashboard-divider);
+}
+
+@media (max-width: 768px) {
+  .tm-dashboard-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tm-dashboard-pair > :first-child {
+    border-right: 0;
+    border-bottom: 2px solid var(--dashboard-divider);
+  }
+}
+
 /* pixel display numbers (hero P/L, big counters) */
 .tm-px {
   font-family: var(--tm-px);

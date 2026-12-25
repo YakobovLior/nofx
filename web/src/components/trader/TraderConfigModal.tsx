@@ -99,7 +99,7 @@ export function TraderConfigModal({
     exchange_id: '',
     strategy_id: '',
     is_cross_margin: true,
-    show_in_competition: true,
+    show_in_competition: false,
     scan_interval_minutes: 15,
   })
   const [isSaving, setIsSaving] = useState(false)
@@ -153,7 +153,7 @@ export function TraderConfigModal({
         exchange_id: availableExchanges[0]?.id || '',
         strategy_id: '',
         is_cross_margin: true,
-        show_in_competition: true,
+        show_in_competition: false,
         scan_interval_minutes: 15,
       })
     }
@@ -515,44 +515,6 @@ export function TraderConfigModal({
                     {t('scanIntervalRecommend', language)}
                   </p>
                 </div>
-              </div>
-
-              {/* Competition visibility */}
-              <div>
-                <label className="text-sm text-nofx-text block mb-2">
-                  {t('competitionDisplay', language)}
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleInputChange('show_in_competition', true)
-                    }
-                    className={`flex-1 px-3 py-2 rounded text-sm ${
-                      formData.show_in_competition
-                        ? 'bg-nofx-gold text-white'
-                        : 'bg-nofx-bg-lighter text-nofx-text-muted border border-nofx-gold/20'
-                    }`}
-                  >
-                    {t('show', language)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleInputChange('show_in_competition', false)
-                    }
-                    className={`flex-1 px-3 py-2 rounded text-sm ${
-                      !formData.show_in_competition
-                        ? 'bg-nofx-gold text-white'
-                        : 'bg-nofx-bg-lighter text-nofx-text-muted border border-nofx-gold/20'
-                    }`}
-                  >
-                    {t('hide', language)}
-                  </button>
-                </div>
-                <p className="text-xs text-nofx-text-muted mt-1">
-                  {t('hiddenInCompetition', language)}
-                </p>
               </div>
 
               <div className="p-3 bg-nofx-bg-lighter border border-nofx-gold/20 rounded-sm flex items-center gap-2">

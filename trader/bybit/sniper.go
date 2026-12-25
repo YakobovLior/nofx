@@ -3,6 +3,7 @@ package bybit
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -153,7 +154,31 @@ type SniperOrder struct {
 	Reason                 string
 }
 
-func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[string]any, error) {
+// riskNotional sizes against the rounded stop. Available margin and contract
+// limits may reduce the result below the planned risk budget.
+func (c Contract) riskNotional(o SniperOrder, price, wallet, available, riskPercent float64) (float64, error) {
+	if math.IsNaN(riskPercent) || math.IsInf(riskPercent, 0) || riskPercent < 0.1 || riskPercent > 100 || math.IsNaN(price) || math.IsInf(price, 0) || math.IsNaN(wallet) || math.IsInf(wallet, 0) || math.IsNaN(available) || math.IsInf(available, 0) || math.IsNaN(o.Stop) || math.IsInf(o.Stop, 0) || price <= 0 || wallet <= 0 || available <= 0 || o.Leverage < 1 || o.Leverage > c.MaxLeverage || o.Leverage > 20 || !c.Tick.IsPositive() || !c.Step.IsPositive() {
+		return 0, fmt.Errorf("invalid risk sizing inputs")
+	}
+	stop := decimal.NewFromFloat(o.Stop).Div(c.Tick).Round(0).Mul(c.Tick)
+	p := decimal.NewFromFloat(price)
+	distance := p.Sub(stop).Abs()
+	if !stop.IsPositive() || distance.IsZero() || (o.Action == "open_long" && !stop.LessThan(p)) || (o.Action == "open_short" && !stop.GreaterThan(p)) {
+		return 0, fmt.Errorf("invalid protection levels")
+	}
+	// Quantity * price distance is the estimated loss at the stop.
+	qty := decimal.NewFromFloat(wallet).Mul(decimal.NewFromFloat(riskPercent).Div(decimal.NewFromInt(100))).Div(distance)
+	marginQty := decimal.NewFromFloat(available).Mul(decimal.NewFromFloat(0.9)).Mul(decimal.NewFromInt(int64(o.Leverage))).Div(p)
+	qty = decimal.Min(qty, marginQty, c.MaxQty).Div(c.Step).Floor().Mul(c.Step)
+	if qty.LessThan(c.MinQty) || qty.Mul(p).LessThan(c.MinValue) {
+		return 0, fmt.Errorf("quantity outside contract limits")
+	}
+	return qty.Mul(p).InexactFloat64(), nil
+}
+
+var ErrRewardRisk = errors.New("entry outside configured reward-to-risk range")
+
+func (c Contract) entry(o SniperOrder, price, equity, available, minRR, maxRR float64) (map[string]any, error) {
 	if c.Symbol != o.Symbol || price <= 0 || o.Notional <= 0 || o.Leverage < 1 || o.Leverage > 20 || o.Leverage > c.MaxLeverage {
 		return nil, fmt.Errorf("invalid symbol, price, size or leverage")
 	}
@@ -173,6 +198,15 @@ func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[st
 	if stop <= 0 || target <= 0 || (side == "Buy" && !(stop < price && price < target)) || (side == "Sell" && !(target < price && price < stop)) {
 		return nil, fmt.Errorf("invalid protection levels")
 	}
+	if math.IsNaN(minRR) || math.IsInf(minRR, 0) || math.IsNaN(maxRR) || math.IsInf(maxRR, 0) || minRR <= 0 || maxRR < minRR {
+		return nil, fmt.Errorf("invalid reward-to-risk settings")
+	}
+	entryPrice := decimal.NewFromFloat(price)
+	risk := entryPrice.Sub(sl).Abs()
+	reward := tp.Sub(entryPrice).Abs()
+	if reward.LessThan(risk.Mul(decimal.NewFromFloat(minRR))) || reward.GreaterThan(risk.Mul(decimal.NewFromFloat(maxRR))) {
+		return nil, ErrRewardRisk
+	}
 	// Preserve Gemini's chosen size and keep margin headroom.
 	if equity <= 0 || available <= 0 || o.Notional/float64(o.Leverage) > available*0.9 {
 		return nil, fmt.Errorf("required margin exceeds available demo budget")
@@ -182,7 +216,7 @@ func (c Contract) entry(o SniperOrder, price, equity, available float64) (map[st
 
 // Submit with attached protection, never cancel existing orders or fall back
 // to the legacy open path (which tolerates failed leverage changes).
-func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior Exposure, allowed func() bool) (string, error) {
+func (t *BybitTrader) SubmitSniper(id string, c Contract, o *SniperOrder, prior Exposure, riskPercent, minRR, maxRR float64, allowed func() bool) (string, error) {
 	if c.Symbol != o.Symbol {
 		return "", fmt.Errorf("contract mismatch")
 	}
@@ -212,10 +246,18 @@ func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior E
 		}
 		equity, _ := b["totalEquity"].(float64)
 		avail, _ := b["availableBalance"].(float64)
-		p, err = c.entry(o, price, equity, avail)
+		wallet, _ := b["walletRiskBalance"].(float64)
+		o.Notional, err = c.riskNotional(*o, price, wallet, avail, riskPercent)
 		if err != nil {
 			return "", err
 		}
+		p, err = c.entry(*o, price, equity, avail, minRR, maxRR)
+		if err != nil {
+			return "", err
+		}
+		// Record the tick-rounded protection prices actually submitted.
+		o.Stop = dec(p["stopLoss"]).InexactFloat64()
+		o.Target = dec(p["takeProfit"]).InexactFloat64()
 		if !allowed() {
 			return "", fmt.Errorf("permission withdrawn")
 		}
@@ -233,6 +275,9 @@ func (t *BybitTrader) SubmitSniper(id string, c Contract, o SniperOrder, prior E
 	r, err := t.client.NewUtaBybitServiceWithParams(p).PlaceOrder(context.Background())
 	if err != nil {
 		return "", err
+	}
+	if r != nil && r.RetCode != 0 {
+		return "", fmt.Errorf("Bybit rejected order (code %d): %s", r.RetCode, r.RetMsg)
 	}
 	t.clearCache()
 	order, err := t.parseOrderResult(r)

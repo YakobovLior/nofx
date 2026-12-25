@@ -13,7 +13,6 @@ import type {
 } from '../../types'
 import { OrchestrationTopology } from './OrchestrationTopology'
 import { OrderBook } from './OrderBook'
-import { LiquidationMap } from './LiquidationMap'
 import { WinrateMatrix } from './WinrateMatrix'
 import { KlineChart } from './KlineChart'
 import { ExecutionLog } from './ExecutionLog'
@@ -33,7 +32,6 @@ const CRYPTO_MAJORS = new Set([
 
 // fixed height for the three row-1 panels so the row stays balanced at any width
 const ROW1_H = 500
-import { FlowMarkets } from './FlowMarkets'
 import './terminal.css'
 
 interface TerminalDashboardProps {
@@ -51,10 +49,6 @@ function fmtUsd(n: number | undefined, signed = false): string {
   if (n == null || Number.isNaN(n)) return '—'
   const sign = signed && n > 0 ? '+' : n < 0 ? '-' : ''
   return `${sign}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-}
-function fmtPct(n: number | undefined): string {
-  if (n == null || Number.isNaN(n)) return '—'
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
 }
 /** Price with magnitude-aware precision: 64,416 · 184.2 · 2.3775 · 0.0067 */
 function fmtPx(n: number | undefined): string {
@@ -285,9 +279,8 @@ export function TerminalDashboard({
       : /USDT$/i.test(sourceSymbol) || CRYPTO_MAJORS.has(activeSym) ? 'core_perp' : 'hip3_perp'
   const activeRequestSymbol = activeMarketType === 'hip3_perp' ? `xyz:${activeSym}` : activeSym
 
-  const pnl = account?.total_pnl ?? 0
-  const pnlPct = account?.total_pnl_pct ?? 0
-  const up = pnl >= 0
+  const unrealizedPnl = account?.unrealized_profit
+  const up = (unrealizedPnl ?? 0) >= 0
   const running = status?.is_running
 
   // direction per symbol — priority: AI's actual decision > signal bias >
@@ -341,7 +334,7 @@ export function TerminalDashboard({
   const maxSymTrades = symbolStats.reduce((m, s) => Math.max(m, s.total_trades), 1)
 
   const sc: CSSProperties = { padding: '10px 14px' }
-  const cellBorder = '1px solid var(--tm-hair)'
+  const cellBorder = '2px solid var(--dashboard-divider)'
 
   // Portal the trader selector + run status into the global nav so the app has
   // a single top bar (no separate dashboard titlebar).
@@ -448,13 +441,11 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* metric row — "Total P/L" is equity-based (includes unrealized);
-            "Realized P/L" is closed-trades only and matches PF/win-rate/sharpe,
-            so the two never read as contradicting each other */}
+        {/* Unrealized P/L comes from the exchange account. Realized P/L uses closed trades. */}
         <div className="nofx-dashboard-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
           {[
             { l: 'Equity', v: fmtUsd(account?.total_equity), c: 'var(--tm-ink)' },
-            { l: 'Total P/L · incl. unrealized', v: `${fmtUsd(pnl, true)} (${fmtPct(pnlPct)})`, c: up ? 'var(--tm-up)' : 'var(--tm-dn)' },
+            { l: 'Unrealized P/L · active trades', v: fmtUsd(unrealizedPnl, true), c: up ? 'var(--tm-up)' : 'var(--tm-dn)' },
             {
               l: 'Realized P/L · closed trades',
               v: fullStats != null ? fmtUsd(fullStats.total_pnl, true) : '—',
@@ -490,22 +481,9 @@ export function TerminalDashboard({
           </>
         )}
 
-        {/* ── row 1: cost/liq map · live L2 order book · signal matrix (instrument selector)
-              all three columns are locked to one fixed height so the row is always
-              balanced; the K-line flexes to fill any remaining space ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,0.95fr) minmax(0,1.05fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder, height: ROW1_H, overflow: 'hidden' }}>
-            {/* cost/liq heatmap works for both synthetic (hip3_perp) and crypto
-                (perp) markets — pass the likely marketType; the component falls
-                back to the other one if the guess is wrong */}
-            {paidDataEnabled || on ? <LiquidationMap
-              symbol={activeSym}
-              demo={on}
-              marketType={activeMarketType}
-              height={ROW1_H - 130}
-            /> : <div className="tm-sc">Liquidation map requires an enabled Claw402 connection.</div>}
-          </div>
-          <div style={{ ...sc, borderRight: cellBorder, height: ROW1_H, overflow: 'hidden' }}>
+        {/* Order book and signal matrix */}
+        <div className="tm-dashboard-pair">
+          <div style={{ ...sc, height: ROW1_H, overflow: 'hidden' }}>
             <OrderBook symbol={activeRequestSymbol} demo={on} markPrice={positions?.find((p) => baseLabel(p.symbol) === activeSym)?.entry_price} />
           </div>
           <div style={{ ...sc, height: ROW1_H, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -590,18 +568,23 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* ── row 3: execution log · risk radar · recent trades ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+        {/* Execution and risk */}
+        <div className="tm-dashboard-pair">
+          <div style={sc}>
             <ExecutionLog decisions={decisions} height={432} />
           </div>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+          <div style={sc}>
             <RiskRadar positions={positions} account={account} config={config} fullStats={fullStats} />
           </div>
+        </div>
+        <div className="tm-rule" />
+
+        {/* Active positions and recent trades */}
+        <div className="tm-dashboard-pair">
           <div style={sc}>
             {/* live open positions (the book right now) */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-              <span className="tm-px" style={{ fontSize: 11 }}>Positions</span>
+              <span className="tm-px" style={{ fontSize: 11 }}>Active positions</span>
               <span className="tm-sc">Current positions · live</span>
               <span className="tm-sc" style={{ marginLeft: 'auto' }}>{positions?.length ?? 0} open</span>
               {traderId && !on && positions && positions.length > 0 && (
@@ -635,6 +618,8 @@ export function TerminalDashboard({
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>size</td>
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>PnL</td>
                     <td style={{ padding: '0 0 3px', textAlign: 'right' }}>return%</td>
+                    <td style={{ padding: '0 0 3px 8px', textAlign: 'right' }}>TP %</td>
+                    <td style={{ padding: '0 0 3px 8px', textAlign: 'right' }}>SL %</td>
                     {traderId && !on && <td style={{ padding: '0 0 3px' }} />}
                   </tr>
                 </thead>
@@ -643,6 +628,8 @@ export function TerminalDashboard({
                     const long = /long|buy/i.test(p.side)
                     const win = (p.unrealized_pnl ?? 0) >= 0
                     const notional = Math.abs(p.quantity ?? 0) * (p.mark_price || p.entry_price || 0)
+                    const exitPct = (price?: number) => price && p.entry_price > 0
+                      ? `${((price - p.entry_price) / p.entry_price * (long ? 1 : -1) * 100).toFixed(2)}%` : '—'
                     return (
                       <tr key={`${p.symbol}-${i}`} style={{ borderTop: '1px solid var(--tm-hair)' }}>
                         <td style={{ padding: '5px 0', fontWeight: 500 }}>{baseLabel(p.symbol)}</td>
@@ -651,6 +638,8 @@ export function TerminalDashboard({
                         <td style={{ padding: '5px 0', textAlign: 'right', color: 'var(--tm-ink-2)' }}>{fmtUsd(notional)}</td>
                         <td style={{ padding: '5px 0', textAlign: 'right' }} className={win ? 'tm-up' : 'tm-dn'}>{fmtUsd(p.unrealized_pnl, true)}</td>
                         <td style={{ padding: '5px 0', textAlign: 'right' }} className={win ? 'tm-up' : 'tm-dn'}>{(p.unrealized_pnl_pct ?? 0).toFixed(2)}%</td>
+                        <td title={p.take_profit ? `TP price ${p.take_profit}` : 'No verified take-profit order'} style={{ padding: '5px 0 5px 8px', textAlign: 'right' }} className="tm-up">{exitPct(p.take_profit)}</td>
+                        <td title={p.stop_loss ? `SL price ${p.stop_loss}` : 'No verified stop-loss order'} style={{ padding: '5px 0 5px 8px', textAlign: 'right' }} className="tm-dn">{exitPct(p.stop_loss)}</td>
                         {traderId && !on && (
                           <td style={{ padding: '5px 0 5px 8px', textAlign: 'right', width: 1 }}>
                             <button
@@ -680,11 +669,10 @@ export function TerminalDashboard({
                 </tbody>
               </table>
             ) : <div className="tm-sc" style={{ padding: '8px 0' }}>No open positions.</div>}
-
-            <div className="tm-rule" style={{ margin: '12px 0 10px' }} />
-
+          </div>
+          <div style={sc}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-              <span className="tm-px" style={{ fontSize: 11 }}>Recent trades</span>
+              <span className="tm-px" style={{ fontSize: 11 }}>Closed positions</span>
               <span className="tm-sc">Recent closes · symbol/side/hold/pnl</span>
             </div>
             {recentTrades.length > 0 ? (
@@ -718,19 +706,9 @@ export function TerminalDashboard({
         </div>
         <div className="tm-rule" />
 
-        {/* market net inflow (Vergex) · by-symbol history · edge profile — footer */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,0.9fr) minmax(0,0.9fr)' }}>
-          <div style={{ ...sc, borderRight: cellBorder }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
-              <span className="tm-px" style={{ fontSize: 12 }}>Market net inflow</span>
-              <span className="tm-sc">Market net inflow · {flow?.data?.window || '1h'} · Vergex</span>
-              <span className="tm-sc" style={{ marginLeft: 'auto' }}>{flowItems.length} markets</span>
-            </div>
-            {paidDataEnabled || on
-              ? <FlowMarkets items={flowItems} window={flow?.data?.window} />
-              : <div className="tm-sc">Requires an enabled Claw402 connection.</div>}
-          </div>
-          <div style={{ ...sc, borderRight: cellBorder }}>
+        {/* By-symbol history and edge profile */}
+        <div className="tm-dashboard-pair">
+          <div style={sc}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
               <span className="tm-px" style={{ fontSize: 11 }}>By symbol</span>
               <span className="tm-sc">By-symbol history · trades/win/pnl</span>

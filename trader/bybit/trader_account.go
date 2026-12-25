@@ -76,6 +76,9 @@ func (t *BybitTrader) GetBalance() (map[string]interface{}, error) {
 		}
 	}
 
+	// Keep the exchange-reported wallet value for risk sizing, without a fallback.
+	walletRiskBalance := totalWalletBalance
+
 	// If no totalWalletBalance, use totalEquity
 	if totalWalletBalance == 0 {
 		totalWalletBalance = totalEquity
@@ -84,6 +87,7 @@ func (t *BybitTrader) GetBalance() (map[string]interface{}, error) {
 	balance := map[string]interface{}{
 		"totalEquity":           totalEquity,
 		"totalWalletBalance":    totalWalletBalance,
+		"walletRiskBalance":     walletRiskBalance,
 		"availableBalance":      availableBalance,
 		"totalUnrealizedProfit": totalPerpUPL,
 		"balance":               totalEquity, // Compatible with other exchange formats

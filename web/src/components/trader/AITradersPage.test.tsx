@@ -169,6 +169,15 @@ it('keeps disabled saved AI connections editable and treats failed balances as u
   expect(screen.getByText('Not verified')).toBeVisible()
   expect(mocks.update).not.toHaveBeenCalled()
 })
+it('hides unused disabled Claw402 while keeping active connections visible', async () => {
+  mocks.models.mockResolvedValue([
+    { id: 'claw402', name: 'Claw402 AI', provider: 'claw402', enabled: false, has_api_key: true },
+    { id: 'ai', name: 'My AI', provider: 'gemini', enabled: true, has_api_key: true },
+  ])
+  open()
+  await screen.findByRole('button', { name: 'Edit My AI' })
+  expect(screen.queryByRole('button', { name: 'Edit Claw402 AI' })).toBeNull()
+})
 it('shows a read failure instead of inventing an empty successful configuration', async () => {
   mocks.models.mockRejectedValue(new Error('fixture unavailable'))
   open()

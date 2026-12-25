@@ -26,6 +26,9 @@ type Trader struct {
 	ExchangeID          string    `gorm:"column:exchange_id;not null" json:"exchange_id"`
 	StrategyID          string    `gorm:"column:strategy_id;default:''" json:"strategy_id"`
 	InitialBalance      float64   `gorm:"column:initial_balance;not null" json:"initial_balance"`
+	SniperRiskPercent   float64   `gorm:"column:sniper_risk_percent;not null;default:10" json:"sniper_risk_percent"`
+	SniperMinRewardRisk float64   `gorm:"column:sniper_min_reward_risk;not null;default:1.5" json:"sniper_min_reward_risk"`
+	SniperMaxRewardRisk float64   `gorm:"column:sniper_max_reward_risk;not null;default:2" json:"sniper_max_reward_risk"`
 	ScanIntervalMinutes int       `gorm:"column:scan_interval_minutes;default:15" json:"scan_interval_minutes"`
 	IsRunning           bool      `gorm:"column:is_running;default:false" json:"is_running"`
 	IsCrossMargin       bool      `gorm:"column:is_cross_margin;default:true" json:"is_cross_margin"`

@@ -11,6 +11,9 @@ type State = {
   running: boolean
   created: boolean
   interval: number
+  riskPercent: number
+  minRewardRisk: number
+  maxRewardRisk: number
   model?: string
   last?: {
     timestamp: string
@@ -20,7 +23,7 @@ type State = {
   }
 }
 
-async function settings(payload?: {symbols:string[]; previous:string[]; interval:number; previousInterval:number}) {
+async function settings(payload?: {symbols:string[]; previous:string[]; interval:number; previousInterval:number; riskPercent:number; previousRiskPercent:number; minRewardRisk:number; maxRewardRisk:number; previousMinRewardRisk:number; previousMaxRewardRisk:number}) {
   return handleJSONResponse<State>(await fetch('/api/sniper', {
     method: payload ? 'PUT' : 'GET',
     headers: getAuthHeaders(),
@@ -44,12 +47,15 @@ function Watchlist(){
   const [draft,setDraft]=useState<string[]>([])
   const [input,setInput]=useState('')
   const [interval, setIntervalDraft] = useState('10')
+  const [risk, setRiskDraft] = useState('10')
+  const [minRR, setMinRR] = useState('1.5')
+  const [maxRR, setMaxRR] = useState('2')
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
   useEffect(()=>{
     let live=true
-    settings().then(data=>{if(live){setState(data);setDraft(data.symbols);setIntervalDraft(String(data.interval))}})
+    settings().then(data=>{if(live){setState(data);setDraft(data.symbols);setIntervalDraft(String(data.interval));setRiskDraft(String(data.riskPercent));setMinRR(String(data.minRewardRisk));setMaxRR(String(data.maxRewardRisk))}})
       .catch(e=>{if(live)setError(e.message)})
     return ()=>{live=false}
   },[])
@@ -70,19 +76,24 @@ function Watchlist(){
     if(!state)return
     setBusy(true);setError('');setNotice('')
     try{
-      const next=await settings({symbols:draft,previous:state.symbols,interval:Number(interval),previousInterval:state.interval})
-      setState(next);setDraft(next.symbols);setIntervalDraft(String(next.interval))
+      const next=await settings({symbols:draft,previous:state.symbols,interval:Number(interval),previousInterval:state.interval,riskPercent:Number(risk),previousRiskPercent:state.riskPercent,minRewardRisk:Number(minRR),maxRewardRisk:Number(maxRR),previousMinRewardRisk:state.minRewardRisk,previousMaxRewardRisk:state.maxRewardRisk})
+      setState(next);setDraft(next.symbols);setIntervalDraft(String(next.interval));setRiskDraft(String(next.riskPercent))
+      setMinRR(String(next.minRewardRisk));setMaxRR(String(next.maxRewardRisk))
       setNotice(next.running?'Saved. Updated for the next cycle.':'Saved. Sniper is stopped. Start it in Config → Autopilot when ready.')
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   const watchlistDirty=state?.symbols.join()!==draft.join()
   const intervalDirty=!!state && interval!==String(state.interval)
-  const dirty=watchlistDirty||intervalDirty
+  const riskDirty=!!state && risk!==String(state.riskPercent)
+  const ratioDirty=!!state && (minRR!==String(state.minRewardRisk)||maxRR!==String(state.maxRewardRisk))
+  const validRatio=Number.isFinite(Number(minRR))&&Number.isFinite(Number(maxRR))&&Number(minRR)>0&&Number(maxRR)>=Number(minRR)
+  const dirty=watchlistDirty||intervalDirty||riskDirty||ratioDirty
+  const validRisk=risk.trim()!=='' && Number.isFinite(Number(risk)) && Number(risk)>=0.1 && Number(risk)<=100
   const validInterval=/^\d+$/.test(interval)&&Number(interval)>=1&&Number(interval)<=1440
   return <main className="sn-wrap">
     <div className="sn-kicker"><Crosshair size={16}/> BYBIT DEMO · USDT PERPETUALS</div>
     <h1>Autonomous AI Sniper</h1>
-    <p>You choose the markets. Gemini chooses the timeframes, size, leverage, entries and exits.</p>
+    <p>You choose the markets and risk budget. Gemini chooses the timeframes, leverage, entries, stop loss and take profit. NOFX calculates position size.</p>
     <div className="sn-grid">
       <section>
         <div className="sn-line"><h2>Allowed coins</h2><span>{draft.length} / 10</span></div>
@@ -96,8 +107,8 @@ function Watchlist(){
         </div>
         <p>Saving validates contracts with Bybit. Removing a coin stops Sniper managing it. Existing positions and protective orders remain on the exchange.</p>
         <div className="sn-line">
-          <button className="sn-primary" onClick={save} disabled={!state||busy||!validInterval||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save settings':'Create stopped Sniper'}</button>
-          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('');setIntervalDraft(String(state.interval))}} disabled={busy}>Undo edits</button>}
+          <button className="sn-primary" onClick={save} disabled={!state||busy||!validInterval||!validRisk||!validRatio||!!input.trim()||(!dirty&&state.created)}>{busy?'Checking…':state?.created?'Save settings':'Create stopped Sniper'}</button>
+          {dirty&&state&&<button onClick={()=>{change(state.symbols);setInput('');setIntervalDraft(String(state.interval));setRiskDraft(String(state.riskPercent));setMinRR(String(state.minRewardRisk));setMaxRR(String(state.maxRewardRisk))}} disabled={busy}>Undo edits</button>}
         </div>
         {error&&<p role="alert">{error}</p>}
         {notice&&<p role="status">{notice}</p>}
@@ -114,8 +125,23 @@ function Watchlist(){
           </div>
           <div className="sn-line"><dt>Candle intervals</dt><dd>1m – 1d · up to 4</dd></div>
           <div className="sn-line"><dt>Leverage</dt><dd>1–20×</dd></div>
-          <div className="sn-line"><dt>Risk per trade</dt><dd>Gemini decides</dd></div>
+          <div className="sn-line">
+            <dt><label htmlFor="sniper-risk">Risk per position</label></dt>
+            <dd><input id="sniper-risk" type="number" min={0.1} max={100} step="any" value={risk}
+              disabled={!state || busy} aria-invalid={!validRisk}
+              onChange={e=>{setRiskDraft(e.target.value);setNotice('');setError('')}}/> %</dd>
+          </div>
+          <div className="sn-line">
+            <dt><label htmlFor="sniper-min-rr">Minimum reward-to-risk</label></dt>
+            <dd><input id="sniper-min-rr" type="number" min="0" step="any" value={minRR} disabled={!state||busy} onChange={e=>{setMinRR(e.target.value);setNotice('')}}/> ×</dd>
+          </div>
+          <div className="sn-line">
+            <dt><label htmlFor="sniper-max-rr">Maximum reward-to-risk</label></dt>
+            <dd><input id="sniper-max-rr" type="number" min="0" step="any" value={maxRR} disabled={!state||busy} onChange={e=>{setMaxRR(e.target.value);setNotice('')}}/> ×</dd>
+          </div>
         </dl>
+        {!validRatio&&<p role="alert">Enter positive ratios with maximum at least minimum.</p>}
+        <p>New entries outside this range are skipped. Existing positions remain unchanged.</p>
         {!validInterval && <p role="alert">Enter a whole number between 1 and 1440 minutes.</p>}
         <p>Stops can slip. Avoid running another bot on the same coins. Gemini calls can incur fees.</p>
         <Link to={ROUTES.traders+'?view=autopilot'}>Manage Autopilot <ArrowUpRight size={15}/></Link>
