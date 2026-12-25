@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"nofx/mcp"
 	"nofx/store"
@@ -69,6 +70,9 @@ func TestSniperCycle(t *testing.T) {
 			transport := sniperTestTransport(func(r *http.Request) (*http.Response, error) {
 				if r.URL.Scheme != "https" || r.URL.Host != "api-demo.bybit.com" {
 					t.Fatalf("unexpected destination %s", r.URL)
+				}
+				if r.URL.Path == "/v5/market/time" {
+					return fakeSniperResponse(r, fmt.Sprintf(`{"retCode":0,"time":%d}`, time.Now().UnixMilli())), nil
 				}
 				result := ""
 				switch r.URL.Path {

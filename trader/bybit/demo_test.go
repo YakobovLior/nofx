@@ -2,6 +2,7 @@ package bybit
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -24,6 +25,9 @@ func TestDemoOnlyOrderLifecycle(t *testing.T) {
 		}
 		path := r.URL.Path
 		seen[path]++
+		if path == "/v5/market/time" {
+			return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"retCode":0,"time":%d}`, time.Now().UnixMilli()))), Request: r}, nil
+		}
 		if !strings.HasPrefix(path, "/v5/market/") && (r.Header.Get("X-BAPI-SIGN") == "" || r.Header.Get("X-BAPI-API-KEY") != "fake-key") {
 			t.Errorf("unsigned request %s", path)
 		}

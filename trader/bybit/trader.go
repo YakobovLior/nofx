@@ -67,6 +67,7 @@ func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 			Transport: &headerRoundTripper{
 				base:      defaultTransport,
 				refererID: src,
+				secretKey: secretKey,
 			},
 		}
 	}
@@ -86,8 +87,12 @@ func NewBybitTrader(apiKey, secretKey string) *BybitTrader {
 
 // headerRoundTripper HTTP RoundTripper for adding custom headers
 type headerRoundTripper struct {
-	base      http.RoundTripper
-	refererID string
+	base            http.RoundTripper
+	refererID       string
+	secretKey       string
+	clockMu         sync.Mutex
+	clockOffsetMS   int64
+	clockSyncedAtMS int64
 }
 
 func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -96,7 +101,13 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 		(req.Host != "" && req.Host != req.URL.Host) {
 		return nil, fmt.Errorf("Bybit Demo only: refusing request outside demo host")
 	}
+	req = req.Clone(req.Context())
 	req.Header.Set("Referer", h.refererID)
+	if req.Header.Get("X-BAPI-API-KEY") != "" {
+		if err := h.signWithServerClock(req); err != nil {
+			return nil, err
+		}
+	}
 	return h.base.RoundTrip(req)
 }
 

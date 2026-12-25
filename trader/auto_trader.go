@@ -628,7 +628,16 @@ func (at *AutoTrader) Run() error {
 	if at.id == store.SniperID(at.userID) {
 		scanInterval = at.sniperInterval(scanInterval)
 	}
-	ticker := time.NewTicker(scanInterval)
+	// Docker VM monotonic timers can stop advancing while the laptop sleeps.
+	// Poll wall time for Sniper deadlines so a resumed host runs the overdue
+	// cycle once, without replaying missed cycles.
+	isSniper := at.id == store.SniperID(at.userID)
+	nextCycleMS := time.Now().Add(scanInterval).UnixMilli()
+	tickInterval := scanInterval
+	if isSniper {
+		tickInterval = time.Second
+	}
+	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
 
 	for {
@@ -643,15 +652,19 @@ func (at *AutoTrader) Run() error {
 		select {
 		case <-at.sniperIntervalChanged:
 			scanInterval = at.sniperInterval(scanInterval)
-			ticker.Reset(scanInterval)
+			nextCycleMS = time.Now().Add(scanInterval).UnixMilli()
 		case <-ticker.C:
 			if at.id == store.SniperID(at.userID) {
 				next := at.sniperInterval(scanInterval)
 				if next != scanInterval {
 					scanInterval = next
-					ticker.Reset(scanInterval)
+					nextCycleMS = time.Now().Add(scanInterval).UnixMilli()
 					continue
 				}
+				if time.Now().UnixMilli() < nextCycleMS {
+					continue
+				}
+				nextCycleMS = time.Now().Add(scanInterval).UnixMilli()
 			}
 			if isGridStrategy {
 				if err := at.RunGridCycle(); err != nil {
